@@ -147,88 +147,47 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_currentStep == RenovationFlowStep.questionnaire && !_hasStartedChat) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          bottom: false,
+          child: _buildIntroView(),
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: RaizTurTheme.darkForest,
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: RaizTurTheme.darkForest),
+          onPressed: _resetFlow,
+        ),
+        title: Text(
+          _currentStep == RenovationFlowStep.filming
+              ? 'Filmar 360° AR'
+              : _currentStep == RenovationFlowStep.analyzing
+                  ? 'Análise com IA'
+                  : _currentStep == RenovationFlowStep.projectResult
+                      ? 'Projeto 3D & ROI'
+                      : 'Chat Arquiteto IA',
+          style: const TextStyle(
+            color: RaizTurTheme.darkForest,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        centerTitle: true,
+      ),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            // Header Curvo com grafismos geométricos vetoriais
-            RaizTurTheme.buildCurvedHeader(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        RaizTurTheme.buildLogo(size: 24, isLight: true),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: RaizTurTheme.amberGold,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.auto_awesome, size: 12, color: Colors.black87),
-                              SizedBox(width: 4),
-                              Text(
-                                'IA Arquiteto',
-                                style: TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Reforma Inteligente com IA',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Filme seu espaço e receba um projeto 3D completo para valorizar sua pousada.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Conteúdo principal em folha branca com curvas pronunciadas (30px)
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: RaizTurTheme.background,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-                ),
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: _buildCurrentStepView(),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: _buildCurrentStepView(),
         ),
       ),
     );
@@ -255,74 +214,129 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     return _buildChatView();
   }
 
-  // Tela Inicial: Apresentação e Botão "Começar Projeto"
+  // Tela Inicial: Design Fidedigno do Figma (tela refoma IA.svg)
   Widget _buildIntroView() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: RaizTurTheme.borderLight),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+        // 1. Topo: Logo Raiztur + Pill "IA Arquiteto"
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            RaizTurTheme.buildLogo(size: 52, radius: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: RaizTurTheme.amberLight,
+                borderRadius: BorderRadius.circular(12.5),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.auto_awesome,
+                    size: 13,
+                    color: RaizTurTheme.forestGreen,
+                  ),
+                  SizedBox(width: 5),
+                  Text(
+                    'IA Arquiteto',
+                    style: TextStyle(
+                      color: RaizTurTheme.forestGreen,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 22),
+
+        // 2. Título Hero: "Reforma Inteligente com IA"
+        RichText(
+          text: const TextSpan(
+            children: [
+              TextSpan(
+                text: 'Reforma
+Inteligente ',
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 29,
+                  fontWeight: FontWeight.w900,
+                  color: RaizTurTheme.darkForest,
+                  letterSpacing: -0.5,
+                  height: 1.1,
+                ),
+              ),
+              TextSpan(
+                text: 'com IA',
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 29,
+                  fontWeight: FontWeight.w900,
+                  color: RaizTurTheme.forestGreen,
+                  letterSpacing: -0.5,
+                  height: 1.1,
+                ),
               ),
             ],
           ),
-          child: Column(
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: RaizTurTheme.mintLight,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFCDEBD6), width: 2),
-                ),
-                child: const Center(
-                  child: Icon(Icons.architecture_rounded, color: RaizTurTheme.forestGreen, size: 32),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Arquiteto Inteligente IA',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: RaizTurTheme.darkForest,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Converse com nossa IA para planejar a reforma da sua pousada com maquete 3D e orçamento instantâneo.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: RaizTurTheme.textMuted, height: 1.4),
-              ),
-              const SizedBox(height: 20),
+          semanticsLabel: 'Reforma Inteligente com IA',
+        ),
 
-              Row(
-                children: [
-                  _buildStepTile(Icons.chat_bubble_outline_rounded, 'Chat IA', '3 Perguntas'),
-                  const SizedBox(width: 8),
-                  _buildStepTile(Icons.view_in_ar_rounded, 'Filmar 360°', 'Leitura AR'),
-                  const SizedBox(width: 8),
-                  _buildStepTile(Icons.cottage_rounded, 'Projeto 3D', 'Custos & ROI'),
-                ],
-              ),
-            ],
+        const SizedBox(height: 10),
+
+        // 3. Subtítulo
+        const Text(
+          'Filme seu espaço e receba um projeto 3D completo para valorizar sua pousada.',
+          style: TextStyle(
+            fontSize: 13.5,
+            color: RaizTurTheme.textMuted,
+            height: 1.35,
+            fontWeight: FontWeight.w400,
           ),
         ),
 
         const SizedBox(height: 22),
 
+        // 4. Showcase Visual Card com imagem do quarto, badge e botão flutuante AR
+        _buildShowcaseImageCard(),
+
+        const SizedBox(height: 26),
+
+        // 5. Seção Arquiteto Inteligente IA
+        const Text(
+          'Arquiteto Inteligente IA',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w900,
+            color: RaizTurTheme.darkForest,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Converse com nossa IA para planejar a reforma da sua pousada com maquete 3D e orçamento instantâneo.',
+          style: TextStyle(
+            fontSize: 13,
+            color: RaizTurTheme.textMuted,
+            height: 1.35,
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // 6. Card com os 3 Passos (Chat IA, Filmar 360°, Projeto 3D)
+        _buildStepsCard(),
+
+        const SizedBox(height: 22),
+
+        // 7. Botão Primário: "Começar Projeto"
         SizedBox(
-          height: 48,
+          height: 56,
           child: ElevatedButton(
             onPressed: () {
               setState(() {
@@ -334,28 +348,280 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
               backgroundColor: RaizTurTheme.forestGreen,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.auto_awesome, size: 18),
-                SizedBox(width: 8),
                 Text(
                   'Começar Projeto',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-                SizedBox(width: 6),
-                Icon(Icons.arrow_forward_rounded, size: 16),
+                SizedBox(width: 8),
+                Icon(Icons.arrow_forward_rounded, size: 20),
               ],
             ),
           ),
         ),
+
+        const SizedBox(height: 24),
       ],
     );
   }
 
-  // Tela de Chat Dinâmico Conversacional com a IA
+  // Card com Imagem 3D, Badge e Botão Flutuante AR
+  Widget _buildShowcaseImageCard() {
+    return Container(
+      height: 220,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Imagem 3D fidedigna extraída do Figma
+            Image.asset(
+              'assets/reforma_room.jpeg',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  color: const Color(0xFF2C3E50),
+                  child: const Center(
+                    child: Icon(Icons.room_preferences_rounded, size: 64, color: Colors.white54),
+                  ),
+                );
+              },
+            ),
+
+            // Gradiente sutil para acabamento visual
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.10),
+                    Colors.black.withValues(alpha: 0.25),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+
+            // Pill Superior Esquerdo: "IA Arquiteto"
+            Positioned(
+              top: 16,
+              left: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome,
+                      size: 14,
+                      color: RaizTurTheme.forestGreen,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'IA Arquiteto',
+                      style: TextStyle(
+                        color: RaizTurTheme.forestGreen,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Botão Flutuante Inferior Direito: Círculo Âmbar 60x60 com ícone AR
+            Positioned(
+              right: 18,
+              bottom: 16,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _startFilming,
+                  borderRadius: BorderRadius.circular(30),
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: RaizTurTheme.amberGold,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.center_focus_strong_rounded,
+                        size: 26,
+                        color: RaizTurTheme.darkForest,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Card com os 3 Passos da Reforma Inteligente
+  Widget _buildStepsCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: RaizTurTheme.borderLight,
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Passo 1: Chat IA
+          _buildStepRow(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: 'Chat IA',
+            subtitle: '3 Perguntas',
+            onTap: () {
+              setState(() {
+                _hasStartedChat = true;
+              });
+              _scrollToBottom();
+            },
+          ),
+          Container(height: 1, color: RaizTurTheme.borderLight),
+          // Passo 2: Filmar 360°
+          _buildStepRow(
+            icon: Icons.center_focus_strong_rounded,
+            title: 'Filmar 360°',
+            subtitle: 'Leitura AR',
+            onTap: _startFilming,
+          ),
+          Container(height: 1, color: RaizTurTheme.borderLight),
+          // Passo 3: Projeto 3D
+          _buildStepRow(
+            icon: Icons.cottage_outlined,
+            title: 'Projeto 3D',
+            subtitle: 'Custos & ROI',
+            onTap: () {
+              setState(() {
+                _currentStep = RenovationFlowStep.projectResult;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: RaizTurTheme.mintLight,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  color: RaizTurTheme.forestGreen,
+                  size: 22,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                      color: RaizTurTheme.darkForest,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: RaizTurTheme.textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: RaizTurTheme.textMuted,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildChatView() {
     return Column(
       children: [
@@ -798,36 +1064,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     );
   }
 
-  Widget _buildStepTile(IconData icon, String title, String subtitle) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: RaizTurTheme.forestGreen, size: 20),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 9.5, color: RaizTurTheme.textMuted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+
 
   // 2. TELA DE FILMAGEM DO AMBIENTE (Câmera Scanner AR)
   Widget _buildFilmingView() {
