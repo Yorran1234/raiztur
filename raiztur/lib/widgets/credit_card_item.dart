@@ -17,10 +17,10 @@ class CreditCardItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: RaizTurTheme.borderLight,
           width: 1.2,
@@ -28,13 +28,13 @@ class CreditCardItem extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -42,10 +42,10 @@ class CreditCardItem extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                   decoration: BoxDecoration(
                     color: RaizTurTheme.amberLight,
-                    borderRadius: BorderRadius.circular(12.5),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -53,15 +53,15 @@ class CreditCardItem extends StatelessWidget {
                       const Icon(
                         Icons.star_rounded,
                         color: RaizTurTheme.amberGold,
-                        size: 14,
+                        size: 13,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         offer.isPreApproved ? 'Pré-aprovado' : 'Mais procurado',
                         style: const TextStyle(
                           color: RaizTurTheme.darkForest,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
@@ -70,7 +70,7 @@ class CreditCardItem extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Linha: Mini Cartão Gráfico + Informações do Banco
             Row(
@@ -79,7 +79,7 @@ class CreditCardItem extends StatelessWidget {
                 // Mini Cartão Físico com chip dourado e círculos Mastercard
                 _buildMiniBankCard(),
 
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
 
                 // Informações do Banco
                 Expanded(
@@ -89,42 +89,42 @@ class CreditCardItem extends StatelessWidget {
                       Text(
                         offer.bankName,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w900,
                           color: RaizTurTheme.darkForest,
                           letterSpacing: -0.2,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         offer.lineName,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           color: RaizTurTheme.textMuted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       // Badge "Taxa Reduzida" / Destaque
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3),
                         decoration: BoxDecoration(
                           color: RaizTurTheme.mintLight,
-                          borderRadius: BorderRadius.circular(12.5),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
                               Icons.eco_rounded,
-                              size: 12,
+                              size: 11,
                               color: RaizTurTheme.forestGreen,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 3.5),
                             Text(
                               offer.rateHighlight,
                               style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: RaizTurTheme.forestGreen,
                               ),
@@ -142,7 +142,7 @@ class CreditCardItem extends StatelessWidget {
             Container(
               height: 1,
               color: RaizTurTheme.borderLight,
-              margin: const EdgeInsets.symmetric(vertical: 14),
+              margin: const EdgeInsets.symmetric(vertical: 12),
             ),
 
             // Detalhes Financeiros: VALOR MÁXIMO e TAXA ANUAL
@@ -155,17 +155,17 @@ class CreditCardItem extends StatelessWidget {
                       const Text(
                         'VALOR MÁXIMO',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                           color: RaizTurTheme.textMuted,
                           letterSpacing: 0.5,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1.5),
                       Text(
                         'Até ${offer.maxAmount}',
                         style: const TextStyle(
-                          fontSize: 15.5,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w900,
                           color: RaizTurTheme.darkForest,
                           letterSpacing: -0.2,
@@ -181,17 +181,17 @@ class CreditCardItem extends StatelessWidget {
                       const Text(
                         'TAXA ANUAL',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                           color: RaizTurTheme.textMuted,
                           letterSpacing: 0.5,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1.5),
                       Text(
                         offer.interestRate,
                         style: const TextStyle(
-                          fontSize: 15.5,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w900,
                           color: RaizTurTheme.forestGreen,
                           letterSpacing: -0.2,
@@ -203,12 +203,12 @@ class CreditCardItem extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
             // Chips de Vantagens (Carência, Prazo, Aprovação)
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 5,
+              runSpacing: 5,
               children: [
                 _buildFeaturePill(Icons.calendar_month_outlined, offer.gracePeriod),
                 _buildFeaturePill(Icons.schedule_rounded, offer.maxTerm),
@@ -216,39 +216,64 @@ class CreditCardItem extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // Botões de Ação Inferiores (Simular Crédito & Ver Detalhes)
+            // Botões de Ação Inferiores Dinâmicos (Simular Crédito & Ver Detalhes)
             Row(
               children: [
-                // Botão Primário Verde: "Simular Crédito"
+                // Botão Primário Dinâmico com Gradiente & Ícone
                 Expanded(
                   child: SizedBox(
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: onRequestCredit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: RaizTurTheme.forestGreen,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Simular Crédito',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                    height: 48,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onRequestCredit,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF0E562A), Color(0xFF14753A)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: RaizTurTheme.forestGreen.withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 6),
-                          Icon(Icons.arrow_forward_rounded, size: 16),
-                        ],
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Simular Crédito',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.all(3.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -256,31 +281,44 @@ class CreditCardItem extends StatelessWidget {
 
                 const SizedBox(width: 10),
 
-                // Botão Secundário Branco: "Ver Detalhes"
+                // Botão Secundário Diferenciado com Borda e Ícone Informativo
                 Expanded(
                   child: SizedBox(
-                    height: 50,
-                    child: OutlinedButton(
-                      onPressed: onDetails,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: RaizTurTheme.darkForest,
-                        side: const BorderSide(
-                          color: RaizTurTheme.borderMedium,
-                          width: 1.2,
-                        ),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: const Text(
-                        'Ver Detalhes',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: RaizTurTheme.darkForest,
+                    height: 48,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onDetails,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: RaizTurTheme.mintLight.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: RaizTurTheme.borderMedium,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 14.5,
+                                color: RaizTurTheme.forestGreen,
+                              ),
+                              SizedBox(width: 5),
+                              Text(
+                                'Ver Detalhes',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: RaizTurTheme.darkForest,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -297,8 +335,8 @@ class CreditCardItem extends StatelessWidget {
   // Mini Cartão de Crédito estilizado como no Figma
   Widget _buildMiniBankCard() {
     return Container(
-      width: 128,
-      height: 82,
+      width: 124,
+      height: 78,
       decoration: BoxDecoration(
         color: RaizTurTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
@@ -318,13 +356,13 @@ class CreditCardItem extends StatelessWidget {
             bottom: -10,
             child: Icon(
               Icons.eco_rounded,
-              size: 60,
+              size: 56,
               color: Colors.white.withValues(alpha: 0.05),
             ),
           ),
 
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(9),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -335,16 +373,16 @@ class CreditCardItem extends StatelessWidget {
                   children: [
                     // Chip EMV Dourado
                     Container(
-                      width: 18,
-                      height: 13,
+                      width: 17,
+                      height: 12,
                       decoration: BoxDecoration(
                         color: RaizTurTheme.amberGold,
                         borderRadius: BorderRadius.circular(3),
                       ),
                       child: Center(
                         child: Container(
-                          width: 12,
-                          height: 7,
+                          width: 11,
+                          height: 6,
                           decoration: BoxDecoration(
                             border: Border.all(
                               color: const Color(0xFF78350F),
@@ -357,7 +395,7 @@ class CreditCardItem extends StatelessWidget {
                     ),
                     Icon(
                       Icons.wifi_rounded,
-                      size: 13,
+                      size: 12,
                       color: Colors.white.withValues(alpha: 0.6),
                     ),
                   ],
@@ -373,22 +411,22 @@ class CreditCardItem extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'monospace',
                         color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 9.5,
+                        fontSize: 9,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
                       ),
                     ),
                     // Círculos Entrelaçados Mastercard
                     SizedBox(
-                      width: 24,
-                      height: 14,
+                      width: 22,
+                      height: 13,
                       child: Stack(
                         children: [
                           Positioned(
                             left: 0,
                             child: Container(
-                              width: 14,
-                              height: 14,
+                              width: 13,
+                              height: 13,
                               decoration: const BoxDecoration(
                                 color: RaizTurTheme.redAccent,
                                 shape: BoxShape.circle,
@@ -398,8 +436,8 @@ class CreditCardItem extends StatelessWidget {
                           Positioned(
                             right: 0,
                             child: Container(
-                              width: 14,
-                              height: 14,
+                              width: 13,
+                              height: 13,
                               decoration: BoxDecoration(
                                 color: RaizTurTheme.amberGold.withValues(alpha: 0.9),
                                 shape: BoxShape.circle,
@@ -422,20 +460,20 @@ class CreditCardItem extends StatelessWidget {
   // Chip de Vantagens
   Widget _buildFeaturePill(IconData icon, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: RaizTurTheme.mintLight,
-        borderRadius: BorderRadius.circular(12.5),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: RaizTurTheme.forestGreen),
-          const SizedBox(width: 4),
+          Icon(icon, size: 11, color: RaizTurTheme.forestGreen),
+          const SizedBox(width: 3.5),
           Text(
             text,
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
               color: RaizTurTheme.forestGreen,
             ),
