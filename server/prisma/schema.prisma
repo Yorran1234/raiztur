@@ -1,0 +1,174 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// Usuários / Franqueados / Produtores Rurais
+// -------------------------------------------------------------
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  passwordHash String?       // Hash bcrypt para login por e-mail/senha
+  cpfCnpj      String?       @unique
+  phone        String?
+  role         String        @default("PRODUCER") // "PRODUCER", "ADMIN", "SPECIALIST"
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  properties   Property[]
+  simulations  CreditSimulation[]
+  renovations  RenovationPlan[]
+
+  @@map("users")
+}
+
+// -------------------------------------------------------------
+// Propriedade / Pousada Rural
+// -------------------------------------------------------------
+model Property {
+  id              String            @id @default(uuid())
+  userId          String
+  name            String            // ex: "Pousada Recanto Verde"
+  circuitName     String?           // ex: "Circuito Ecoturismo • Rede RaizTur"
+  city            String?
+  state           String?
+  currentDailyRate Float            @default(0.0) // Diária média atual (ex: 220.00)
+  projectedRate   Float             @default(0.0) // Diária projetada pós-reforma (ex: 480.00)
+  occupancyRate   Float             @default(0.0) // Taxa de ocupação média % (ex: 64.0)
+  monthlyRevenue  Float             @default(0.0) // Faturamento mensal estimado
+  totalRooms      Int               @default(1)
+  description     String?
+  coverImageUrl   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  renovations     RenovationPlan[]
+
+  @@map("properties")
+}
+
+// -------------------------------------------------------------
+// Ofertas e Linhas de Crédito (FUNGETUR, Sicredi, Pronaf, etc.)
+// -------------------------------------------------------------
+model CreditOffer {
+  id                 String             @id // ex: 'sicredi_eco', 'caixa_fungetur'
+  bankName           String             // ex: 'Sicredi Cooperativa'
+  lineName           String             // ex: 'EcoCrédito Turismo'
+  category           String             // ex: 'Ecoturismo', 'FUNGETUR'
+  maxAmount          String             // ex: 'R$ 80.000,00'
+  maxAmountNumeric   Float              @default(0.0)
+  interestRate       String             // ex: '5% a.a. + INPC'
+  rateHighlight      String             // ex: 'Taxa Reduzida'
+  gracePeriod        String             // ex: 'Carência até 24m'
+  maxTerm            String             // ex: 'Até 120 meses'
+  approvalChance     String             // ex: 'Alta aprovação'
+  description        String
+  brandColorHex      String             // ex: '#007A33'
+  bankIconName       String             // ex: 'park', 'account_balance'
+  isPreApproved      Boolean            @default(false)
+  cardTitle          String
+  cardFlag           String             @default("Mastercard")
+  cardGradientStart  String             // ex: '#005824'
+  cardGradientEnd    String             // ex: '#008D3E'
+  cardLastDigits     String             @default("0000")
+  highlights         String[]           // Array de strings com diferenciais
+  isActive           Boolean            @default(true)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  simulations        CreditSimulation[]
+
+  @@map("credit_offers")
+}
+
+// -------------------------------------------------------------
+// Simulações e Solicitações de Crédito
+// -------------------------------------------------------------
+model CreditSimulation {
+  id               String       @id @default(uuid())
+  userId           String?
+  creditOfferId    String
+  requestedAmount  Float        // Valor solicitado em R$
+  termMonths       Int          // Prazo em meses
+  estimatedInstallment Float    // Parcela calculada em R$
+  status           String       @default("DRAFT") // "DRAFT", "SUBMITTED", "APPROVED", "REJECTED"
+  destinationNotes String?      // ex: "Reforma chalés 1 e 2"
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  creditOffer      CreditOffer  @relation(fields: [creditOfferId], references: [id], onDelete: Cascade)
+
+  @@map("credit_simulations")
+}
+
+// -------------------------------------------------------------
+// Planejador de Reforma com IA (Diagnóstico & Obras Inteligentes)
+// -------------------------------------------------------------
+model RenovationPlan {
+  id                String            @id @default(uuid())
+  userId            String?
+  propertyId        String?
+  title             String            // ex: "Retrofit Chalé Vista da Serra"
+  category          String            // ex: "Quartos & Banheiros", "Área Externa"
+  estimatedCost     Float             // ex: 25000.00
+  estimatedRoiMonths Int              // ex: 8 meses
+  newDailyRateGoal  Float             // ex: 450.00
+  aiDiagnosis       String            // Diagnóstico gerado pela IA
+  status            String            @default("PLANNED") // "PLANNED", "IN_PROGRESS", "COMPLETED"
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  property          Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  items             RenovationItem[]
+
+  @@map("renovation_plans")
+}
+
+model RenovationItem {
+  id               String          @id @default(uuid())
+  renovationPlanId String
+  actionTitle      String          // ex: "Instalação de Ducha pressurizada e espelho LED"
+  estimatedValue   Float           // ex: 3200.00
+  isCompleted      Boolean         @default(false)
+
+  renovationPlan   RenovationPlan  @relation(fields: [renovationPlanId], references: [id], onDelete: Cascade)
+
+  @@map("renovation_items")
+}
+
+// -------------------------------------------------------------
+// EduTur - Tutoriais & Vídeos Práticos para Franqueados
+// -------------------------------------------------------------
+model TutorialVideo {
+  id                     String    @id // ex: 'vid_1'
+  title                  String
+  channelName            String    // ex: 'Academia VerdeX Turismo'
+  channelAvatar          String    // ex: 'VX'
+  isVerified             Boolean   @default(true)
+  duration               String    // ex: '18:42'
+  views                  String    // ex: '24.5 mil visualizações'
+  publishedAgo           String    // ex: 'há 2 dias'
+  category               String    // ex: 'Reformas & Obras', 'Marketing Digital'
+  description            String
+  likesCount             String    // ex: '2.1k'
+  mentorRole             String    // ex: 'Especialista em Retrofit e Hotelaria'
+  thumbnailGradientStart String    // ex: '#1E3C72'
+  thumbnailGradientEnd   String    // ex: '#2A5298'
+  visualIconName         String    // ex: 'king_bed', 'camera_alt'
+  actionPlan             String[]  // Checklist de aplicação prática
+  videoUrl               String?   // URL do streaming/YouTube
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@map("tutorial_videos")
+}
+
