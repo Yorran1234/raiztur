@@ -256,12 +256,11 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
         const SizedBox(height: 22),
 
         // 2. Título Hero: "Reforma Inteligente com IA"
-        RichText(
-          text: const TextSpan(
+        Text.rich(
+          const TextSpan(
             children: [
               TextSpan(
-                text: 'Reforma
-Inteligente ',
+                text: 'Reforma\nInteligente ',
                 style: TextStyle(
                   fontFamily: 'Roboto',
                   fontSize: 29,
