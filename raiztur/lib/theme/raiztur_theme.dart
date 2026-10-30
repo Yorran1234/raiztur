@@ -1,108 +1,65 @@
 import 'package:flutter/material.dart';
 
 class RaizTurTheme {
-  // Cores inspiradas na identidade visual raiztur
-  static const Color forestGreen = Color(0xFF0E5928);
-  static const Color darkForest = Color(0xFF083816);
-  static const Color emerald = Color(0xFF16A34A);
-  static const Color mintLight = Color(0xFFEAF5EE);
-  static const Color amberGold = Color(0xFFF5A623);
-  static const Color warmAmber = Color(0xFFD97706);
-  static const Color amberLight = Color(0xFFFEF3C7);
-  static const Color background = Color(0xFFF7FAF7);
+  // Paleta de cores extraída fielmente do Figma (Page content.svg e Main navigation.svg)
+  static const Color forestGreen = Color(0xFF105B2C); // Verde principal das ações e destaques
+  static const Color darkForest = Color(0xFF123524);  // Verde escuro dos títulos principais
+  static const Color cardDark = Color(0xFF063D26);    // Fundo do mini cartão de crédito
+  static const Color mintLight = Color(0xFFEAF3EC);   // Fundo de pills, categorias e abas ativas
+  static const Color amberGold = Color(0xFFFFB511);   // Dourado do sol, chips e estrelas
+  static const Color amberLight = Color(0xFFFFF3CD);  // Fundo de tags de valor e mais procurado
+  static const Color borderLight = Color(0xFFDFE8E0); // Bordas de cards, busca e divisores
+  static const Color borderMedium = Color(0xFFCBDACD);// Bordas de botões secundários
+  static const Color textMuted = Color(0xFF718078);   // Textos secundários e descrições
+  static const Color textDark = Color(0xFF123524);    // Textos principais e cabeçalhos
+  static const Color background = Color(0xFFFFFFFF);  // Fundo limpo e moderno da tela
   static const Color cardBg = Colors.white;
-  static const Color textDark = Color(0xFF0F172A);
-  static const Color textMuted = Color(0xFF64748B);
-  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color redAccent = Color(0xFFE92D29);   // Círculo vermelho do Mastercard
 
-  // Widget do Logo estilizado raiztur
-  static Widget buildLogo({double size = 26, bool isLight = false}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Símbolo com gradiente e formato suave
-        Container(
-          width: size + 6,
-          height: size + 6,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0E5928), Color(0xFF157337)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular((size + 6) * 0.28),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0E5928).withValues(alpha: 0.25),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+  // Widget do Logo RaizTur com imagem dos assets e compatibilidade retroativa
+  static Widget buildLogo({
+    double size = 48,
+    double radius = 14,
+    bool isLight = false,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: isLight ? Colors.white : const Color(0xFF0E5928),
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'r',
-                      style: TextStyle(
-                        fontFamily: 'Roboto',
-                        fontSize: size * 0.9,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: (size + 6) * 0.16,
-                right: (size + 6) * 0.18,
-                child: Container(
-                  width: (size + 6) * 0.32,
-                  height: (size + 6) * 0.18,
-                  decoration: BoxDecoration(
-                    color: amberGold,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: 'raiz',
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(
+          'assets/logo_raiztur.jpeg',
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return Center(
+              child: Text(
+                'r',
                 style: TextStyle(
-                  fontSize: size * 0.88,
+                  fontSize: size * 0.75,
                   fontWeight: FontWeight.w900,
-                  color: isLight ? Colors.white : darkForest,
-                  letterSpacing: -0.6,
+                  color: isLight ? darkForest : Colors.white,
+                  fontFamily: 'Roboto',
                 ),
               ),
-              TextSpan(
-                text: 'tur',
-                style: TextStyle(
-                  fontSize: size * 0.88,
-                  fontWeight: FontWeight.w900,
-                  color: amberGold,
-                  letterSpacing: -0.6,
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
-      ],
+      ),
     );
   }
 
-  // Header Curvo com grafismos geométricos vetoriais (círculos e arcos)
+  // Header Curvo para outras telas (compatibilidade total)
   static Widget buildCurvedHeader({
     required Widget child,
     double height = 180,
@@ -118,10 +75,9 @@ class RaizTurTheme {
       ),
       child: Stack(
         children: [
-          // Grafismos geométricos em linha (estilo referência)
           Positioned.fill(
             child: CustomPaint(
-              painter: GeometricHeaderArtPainter(),
+              painter: const GeometricHeaderArtPainter(),
             ),
           ),
           child,
@@ -131,8 +87,10 @@ class RaizTurTheme {
   }
 }
 
-// Pintor de grafismos em linha (círculos, curvas e arcos da referência)
+// Pintor de grafismos em linha (círculos, curvas e arcos)
 class GeometricHeaderArtPainter extends CustomPainter {
+  const GeometricHeaderArtPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final linePaint = Paint()
@@ -145,15 +103,10 @@ class GeometricHeaderArtPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6;
 
-    // Círculo grande superior direito
     canvas.drawCircle(Offset(size.width * 0.88, size.height * 0.2), 65, linePaint);
-    // Círculo concêntrico dourado
     canvas.drawCircle(Offset(size.width * 0.88, size.height * 0.2), 40, goldLinePaint);
-
-    // Círculo parcial à esquerda
     canvas.drawCircle(Offset(size.width * 0.05, size.height * 0.8), 50, linePaint);
 
-    // Arco orgânico sutil
     final wavePath = Path();
     wavePath.moveTo(size.width * 0.3, 0);
     wavePath.quadraticBezierTo(
@@ -163,6 +116,88 @@ class GeometricHeaderArtPainter extends CustomPainter {
       size.height * 0.45,
     );
     canvas.drawPath(wavePath, linePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// Pintor do grafismo botânico (folha estilizada com sol dourado) do cabeçalho da Home
+class HeroBotanicalLeafPainter extends CustomPainter {
+  const HeroBotanicalLeafPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1. Sol dourado
+    final sunPaint = Paint()
+      ..color = RaizTurTheme.amberGold
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(size.width * 0.78, size.height * 0.22), 14, sunPaint);
+
+    // 2. Contorno da folha curva botânica (estilo SVG original)
+    final leafPaint = Paint()
+      ..color = RaizTurTheme.borderMedium
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    final leafFillPaint = Paint()
+      ..color = RaizTurTheme.mintLight.withValues(alpha: 0.45)
+      ..style = PaintingStyle.fill;
+
+    final leafPath = Path();
+    leafPath.moveTo(size.width * 0.15, size.height * 0.95);
+    leafPath.quadraticBezierTo(
+      size.width * 0.15,
+      size.height * 0.10,
+      size.width * 0.95,
+      size.height * 0.05,
+    );
+    leafPath.quadraticBezierTo(
+      size.width * 0.85,
+      size.height * 0.95,
+      size.width * 0.15,
+      size.height * 0.95,
+    );
+    leafPath.close();
+
+    canvas.drawPath(leafPath, leafFillPaint);
+    canvas.drawPath(leafPath, leafPaint);
+
+    // 3. Nervura central da folha
+    final veinPaint = Paint()
+      ..color = RaizTurTheme.forestGreen.withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+
+    final mainVein = Path();
+    mainVein.moveTo(size.width * 0.15, size.height * 0.95);
+    mainVein.quadraticBezierTo(
+      size.width * 0.50,
+      size.height * 0.55,
+      size.width * 0.95,
+      size.height * 0.05,
+    );
+    canvas.drawPath(mainVein, veinPaint);
+
+    // 4. Nervuras laterais
+    final ribPaint = Paint()
+      ..color = RaizTurTheme.forestGreen.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(size.width * 0.42, size.height * 0.68),
+      Offset(size.width * 0.42, size.height * 0.38),
+      ribPaint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.62, size.height * 0.44),
+      Offset(size.width * 0.88, size.height * 0.44),
+      ribPaint,
+    );
   }
 
   @override
