@@ -81,16 +81,21 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         child: SafeArea(
           top: false,
-          child: Container(
-            height: 72,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
-              children: [
-                _buildNavItem(0, Icons.account_balance_wallet_rounded, 'Crédito'),
-                _buildNavItem(1, Icons.auto_awesome_rounded, 'Reforma IA'),
-                _buildNavItem(2, Icons.play_circle_fill_rounded, 'EduTur'),
-                _buildNavItem(3, Icons.cottage_rounded, 'Pousada'),
-              ],
+          child: SizedBox(
+            height: 84,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(
+                children: [
+                  _buildNavItem(0, Icons.account_balance_wallet_outlined, 'Crédito'),
+                  const SizedBox(width: 5),
+                  _buildNavItem(1, Icons.auto_awesome_outlined, 'Reforma IA'),
+                  const SizedBox(width: 5),
+                  _buildNavItem(2, Icons.play_circle_outline_rounded, 'EduTur'),
+                  const SizedBox(width: 5),
+                  _buildNavItem(3, Icons.home_outlined, 'Pousada'),
+                ],
+              ),
             ),
           ),
         ),
@@ -101,14 +106,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   Widget _buildNavItem(int index, IconData icon, String label) {
     final isSelected = _currentIndex == index;
     return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Material(
+        color: Colors.transparent,
         child: InkWell(
           onTap: () => setState(() => _currentIndex = index),
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 60,
+            duration: const Duration(milliseconds: 220),
+            height: 62,
             decoration: BoxDecoration(
               color: isSelected ? RaizTurTheme.mintLight : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
@@ -125,8 +130,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
                     color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted,
                     letterSpacing: -0.2,
                   ),
