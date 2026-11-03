@@ -202,7 +202,7 @@ class ApiService {
               if (model != null) 'model': model,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 50));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -239,7 +239,7 @@ class ApiService {
               'propertyDetails': propertyDetails,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 50));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);

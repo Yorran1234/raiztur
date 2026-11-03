@@ -115,13 +115,14 @@ Seu objetivo é:
       const res = await fetch(`${this.baseUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(60000),
         body: jsonSafeStringify({
           model,
           messages: formattedMessages,
           stream: false,
           options: {
             temperature: 0.7,
+            num_predict: 200,
           },
         }),
       });
@@ -185,13 +186,14 @@ Responda em formato estruturado claro em português.`;
       const res = await fetch(`${this.baseUrl}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(60000),
         body: jsonSafeStringify({
           model,
           prompt,
           stream: false,
           options: {
             temperature: 0.6,
+            num_predict: 250,
           },
         }),
       });
