@@ -49,6 +49,42 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   // Comparação Antes / Depois
   bool _showAfter = true;
 
+  // Foto selecionada / capturada para análise e maquete hipotética
+  String _selectedPhotoTitle = 'Quarto de Fazenda Original';
+  String _selectedPhotoSubtitle = 'Alvenaria com piso frio e janela convencional';
+  bool _isPhotoCaptured = false;
+  int _selectedSampleIndex = 0;
+
+  final List<Map<String, dynamic>> _sampleEnvironments = [
+    {
+      'title': 'Quarto de Fazenda',
+      'subtitle': 'Piso frio e pouca iluminação',
+      'area': '26.4 m²',
+      'currentRate': 160,
+      'projectedRate': 480,
+      'features': ['Alvenaria simples', 'Iluminação direta', 'Ventilação frontal'],
+      'icon': Icons.bed_rounded,
+    },
+    {
+      'title': 'Celeiro em Madeira',
+      'subtitle': 'Estrutura rústica sem forro',
+      'area': '42.0 m²',
+      'currentRate': 0,
+      'projectedRate': 650,
+      'features': ['Madeira aparente', 'Pé direito 4.2m', 'Vãos amplos'],
+      'icon': Icons.cottage_rounded,
+    },
+    {
+      'title': 'Varanda Colonial',
+      'subtitle': 'Sem mobiliário e piso desgastado',
+      'area': '34.5 m²',
+      'currentRate': 140,
+      'projectedRate': 390,
+      'features': ['Pilares rústicos', 'Vista panorâmica', 'Cimento queimado'],
+      'icon': Icons.deck_rounded,
+    },
+  ];
+
   final List<Map<String, dynamic>> _environmentOptions = [
     {'title': 'Quarto', 'icon': Icons.bed_rounded},
     {'title': 'Chalé', 'icon': Icons.cottage_rounded},
