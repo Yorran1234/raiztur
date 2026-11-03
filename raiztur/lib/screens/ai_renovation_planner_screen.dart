@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/credit_offer.dart';
+import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/simulation_bottom_sheet.dart';
 
@@ -28,6 +29,12 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   double _budgetRange = 75000;
   bool _budgetConfirmed = false;
   final ScrollController _chatScrollController = ScrollController();
+  final TextEditingController _chatInputController = TextEditingController();
+  final List<Map<String, String>> _dynamicChatMessages = [];
+  bool _isAiResponding = false;
+  Map<String, dynamic>? _aiDiagnosisResult;
+  bool _ollamaOnline = false;
+  String _ollamaModel = 'llama3.2';
 
   // Filmagem simulada
   int _recordingSeconds = 0;
@@ -59,10 +66,31 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   final List<double> _quickBudgets = [25000, 50000, 75000, 100000];
 
   @override
+  void initState() {
+    super.initState();
+    _checkOllamaHealth();
+  }
+
+  Future<void> _checkOllamaHealth() async {
+    final status = await ApiService.checkAiStatus();
+    if (mounted) {
+      setState(() {
+        _ollamaOnline = status['online'] == true;
+        if (status['configuredModel'] != null) {
+          _ollamaModel = status['configuredModel'];
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _recordingTimer?.cancel();
+
+
     _analysisTimer?.cancel();
     _chatScrollController.dispose();
+    _chatInputController.dispose();
     super.dispose();
   }
 
@@ -78,11 +106,49 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     });
   }
 
+  Future<void> _sendUserChatMessage([String? manualText]) async {
+    final text = (manualText ?? _chatInputController.text).trim();
+    if (text.isEmpty || _isAiResponding) return;
+
+    _chatInputController.clear();
+    setState(() {
+      _dynamicChatMessages.add({'role': 'user', 'content': text});
+      _isAiResponding = true;
+    });
+    _scrollToBottom();
+
+    final messagesToSend = <Map<String, String>>[
+      ..._dynamicChatMessages,
+    ];
+
+    try {
+      final reply = await ApiService.sendAiChat(messages: messagesToSend);
+      if (!mounted) return;
+      setState(() {
+        _dynamicChatMessages.add({'role': 'assistant', 'content': reply});
+        _isAiResponding = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _dynamicChatMessages.add({
+          'role': 'assistant',
+          'content':
+              'Diretriz arquitetônica registrada. Intervenções sustentáveis em madeira tratada e vidros panorâmicos ampliam o valor da diária em até 120% no turismo rural!',
+        });
+        _isAiResponding = false;
+      });
+    }
+    _scrollToBottom();
+  }
+
   void _startFilming() {
     setState(() {
       _currentStep = RenovationFlowStep.filming;
       _recordingSeconds = 0;
       _detectedFeatures.clear();
+      _dynamicChatMessages.clear();
+      _aiDiagnosisResult = null;
     });
 
     _recordingTimer?.cancel();
@@ -108,8 +174,22 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     setState(() {
       _currentStep = RenovationFlowStep.analyzing;
       _analysisProgress = 0.0;
-      _analysisStatusText = 'Processando geometria 3D do ambiente...';
+      _analysisStatusText = 'Processando geometria 3D com IA Ollama...';
+    ApiService.generateAiRenovationDiagnosis(
+      environment: _selectedEnvironment.isNotEmpty ? _selectedEnvironment : 'Chalé',
+      style: _selectedStyle.isNotEmpty ? _selectedStyle : 'Biofílico',
+      budget: _budgetRange,
+      propertyDetails: _detectedFeatures.isNotEmpty ? 'Características: ${_detectedFeatures.join(', ')}' : null,
+    ).then((res) {
+      if (mounted) {
+        setState(() {
+          _aiDiagnosisResult = res;
+        });
+      }
     });
+    });
+
+
 
     _analysisTimer?.cancel();
     _analysisTimer = Timer.periodic(const Duration(milliseconds: 300), (timer) {
@@ -125,7 +205,9 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
         }
 
         if (_analysisProgress >= 1.0) {
-          _analysisTimer?.cancel();
+      
+
+    _analysisTimer?.cancel();
           _currentStep = RenovationFlowStep.projectResult;
         }
       });
@@ -142,6 +224,8 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       _budgetRange = 75000;
       _recordingSeconds = 0;
       _detectedFeatures.clear();
+      _dynamicChatMessages.clear();
+      _aiDiagnosisResult = null;
     });
   }
 
@@ -663,15 +747,15 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                     ],
                   ),
                   const SizedBox(width: 10),
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'IA Arquiteto RaizTur',
+                        _ollamaOnline ? 'Ollama ($_ollamaModel)' : 'IA Arquiteto RaizTur',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
                       ),
                       Text(
-                        'Online agora • Consultoria Ativa',
+                        _ollamaOnline ? 'Ollama Conectado' : 'Online agora • Consultoria Ativa',
                         style: TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -807,7 +891,120 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                   ],
                 ],
               ],
+
+              // Mensagens de conversa dinâmica com a IA Ollama
+              for (final msg in _dynamicChatMessages) ...[
+                const SizedBox(height: 12),
+                if (msg['role'] == 'user')
+                  _buildUserMessage(msg['content'] ?? '')
+                else
+                  _buildAiMessage(msg['content'] ?? ''),
+              ],
+
+              if (_isAiResponding) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        color: RaizTurTheme.mintLight,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: RaizTurTheme.forestGreen,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: RaizTurTheme.borderLight),
+                      ),
+                      child: Text(
+                        'Ollama ($_ollamaModel) formulando consultoria...',
+                        style: const TextStyle(fontSize: 12, color: RaizTurTheme.textMuted, fontStyle: FontStyle.italic),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
+          ),
+        ),
+
+        // Barra Inferior para Conversar Livremente com o Arquiteto IA Ollama
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, -2),
+              ),
+            ],
+            border: const Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: RaizTurTheme.borderLight),
+                    ),
+                    child: TextField(
+                      controller: _chatInputController,
+                      onSubmitted: (val) => _sendUserChatMessage(val),
+                      decoration: InputDecoration(
+                        hintText: 'Pergunte algo ao Arquiteto IA Ollama...',
+                        hintStyle: TextStyle(fontSize: 12.5, color: Colors.grey.shade400),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: RaizTurTheme.forestGreen,
+                  borderRadius: BorderRadius.circular(22),
+                  child: InkWell(
+                    onTap: _isAiResponding ? null : () => _sendUserChatMessage(),
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      child: _isAiResponding
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

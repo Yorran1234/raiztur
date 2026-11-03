@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthRequest, generateToken } from './middleware/auth';
+import { ollamaService } from './services/ollama.service';
 
 dotenv.config();
 
@@ -325,6 +326,58 @@ app.post('/api/renovations/plan', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Erro ao salvar planejamento de reforma:', error);
     res.status(500).json({ error: 'Erro ao salvar planejamento' });
+  }
+});
+
+// -------------------------------------------------------------
+// INTEGRAÇÃO COM IA OLLAMA (Local & Servidor VPS)
+// -------------------------------------------------------------
+
+// 1. Status e Modelos disponíveis no Ollama
+app.get('/api/ai/status', async (_req: Request, res: Response) => {
+  try {
+    const status = await ollamaService.getStatus();
+    res.json(status);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Erro ao verificar status do Ollama' });
+  }
+});
+
+// 2. Chat Conversacional com Ollama
+app.post('/api/ai/chat', async (req: Request, res: Response) => {
+  try {
+    const { messages, model } = req.body;
+    if (!messages || !Array.isArray(messages)) {
+      return res.status(400).json({ error: 'Array de mensagens é obrigatório.' });
+    }
+
+    const reply = await ollamaService.chat(messages, model);
+    res.json(reply);
+  } catch (error: any) {
+    console.error('Erro no endpoint /api/ai/chat:', error);
+    res.status(500).json({ error: 'Erro ao processar mensagem com a IA Ollama' });
+  }
+});
+
+// 3. Diagnóstico e Planejamento de Reforma com IA
+app.post('/api/ai/diagnose', async (req: Request, res: Response) => {
+  try {
+    const { environment, style, budget, propertyDetails } = req.body;
+    if (!environment || !style || budget === undefined) {
+      return res.status(400).json({ error: 'Campos environment, style e budget são obrigatórios.' });
+    }
+
+    const diagnosis = await ollamaService.generateRenovationDiagnosis({
+      environment,
+      style,
+      budget: Number(budget),
+      propertyDetails,
+    });
+
+    res.json(diagnosis);
+  } catch (error: any) {
+    console.error('Erro no endpoint /api/ai/diagnose:', error);
+    res.status(500).json({ error: 'Erro ao gerar diagnóstico de reforma' });
   }
 });
 

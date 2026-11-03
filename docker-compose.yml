@@ -65,6 +65,8 @@ services:
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD:-raiztur_secret_pass}@postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:-raiztur_super_secret_jwt_key_2026}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
       PORT: 3000
       NODE_ENV: production
     networks:
@@ -96,10 +98,26 @@ services:
       - "traefik.http.routers.pwa.tls.certresolver=myresolver"
       - "traefik.http.services.pwa.loadbalancer.server.port=80"
 
+  # -------------------------------------------------------------
+  # Ollama AI - Motor de Inteligência Artificial Local & Servidor
+  # -------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: raiztur_ollama
+    restart: always
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - raiztur_network
+
 volumes:
   postgres_data:
     driver: local
   traefik_letsencrypt:
+    driver: local
+  ollama_data:
     driver: local
 
 networks:

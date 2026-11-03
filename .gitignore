@@ -1,0 +1,20 @@
+# Environment variables
+.env
+server/.env
+
+# Node.js
+node_modules/
+dist/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+
+# IDE & OS
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
