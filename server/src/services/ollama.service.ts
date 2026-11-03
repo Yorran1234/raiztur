@@ -115,6 +115,7 @@ Seu objetivo é:
       const res = await fetch(`${this.baseUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
         body: jsonSafeStringify({
           model,
           messages: formattedMessages,
@@ -184,6 +185,7 @@ Responda em formato estruturado claro em português.`;
       const res = await fetch(`${this.baseUrl}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
         body: jsonSafeStringify({
           model,
           prompt,
