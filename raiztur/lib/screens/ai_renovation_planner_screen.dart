@@ -142,6 +142,182 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     _scrollToBottom();
   }
 
+  void _pickSampleAndGenerateHypothetical(int index) {
+    final sample = _sampleEnvironments[index];
+    setState(() {
+      _selectedSampleIndex = index;
+      _selectedPhotoTitle = sample['title'] as String;
+      _selectedPhotoSubtitle = sample['subtitle'] as String;
+      _selectedEnvironment = sample['title'] as String;
+      _selectedStyle = 'Biofílico';
+      _isPhotoCaptured = true;
+      _currentStep = RenovationFlowStep.analyzing;
+      _analysisProgress = 0.0;
+      _analysisStatusText = 'Analisando foto de ${sample['title']}...';
+    });
+
+    _analysisTimer?.cancel();
+    _analysisTimer = Timer.periodic(const Duration(milliseconds: 220), (timer) {
+      if (!mounted) return;
+      setState(() {
+        _analysisProgress += 0.18;
+        if (_analysisProgress >= 0.4 && _analysisProgress < 0.7) {
+          _analysisStatusText = 'Gerando arquitetura hipotética 3D com IA...';
+        } else if (_analysisProgress >= 0.7) {
+          _analysisStatusText = 'Aplicando acabamento ecológico e cálculo de ROI...';
+        }
+        if (_analysisProgress >= 1.0) {
+          _analysisTimer?.cancel();
+          _currentStep = RenovationFlowStep.projectResult;
+        }
+      });
+    });
+
+    ApiService.generateAiRenovationDiagnosis(
+      environment: sample['title'] as String,
+      style: 'Biofílico Charme',
+      budget: _budgetRange,
+      propertyDetails: (sample['features'] as List<String>).join(', '),
+    ).then((res) {
+      if (mounted) {
+        setState(() {
+          _aiDiagnosisResult = res;
+        });
+      }
+    });
+  }
+
+  void _triggerCameraCapture() {
+    setState(() {
+      _isPhotoCaptured = true;
+      _selectedPhotoTitle = 'Foto Capturada do Ambiente';
+      _selectedPhotoSubtitle = 'Foto real captada pelo scanner AR';
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.camera_alt_rounded, color: Colors.white, size: 18),
+            SizedBox(width: 8),
+            Text('Foto capturada! A IA está gerando o projeto hipotético...'),
+          ],
+        ),
+        backgroundColor: RaizTurTheme.forestGreen,
+        duration: Duration(milliseconds: 1400),
+      ),
+    );
+
+    _finishFilmingAndAnalyze();
+  }
+
+  void _showPhotoSelectorBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Tirar ou Selecionar Foto',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: RaizTurTheme.darkForest,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Escolha uma foto do seu espaço para a IA projetar a maquete 3D.',
+                style: TextStyle(fontSize: 12.5, color: RaizTurTheme.textMuted),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: RaizTurTheme.mintLight,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.camera_alt_rounded, color: RaizTurTheme.forestGreen),
+                ),
+                title: const Text('Tirar Foto com a Câmera', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                subtitle: const Text('Aponte para o quarto ou celeiro e capture', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _startFilming();
+                },
+              ),
+              const Divider(height: 20),
+              const Text(
+                'Ou testar com um espaço rural de exemplo:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: RaizTurTheme.textMuted),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: List.generate(_sampleEnvironments.length, (i) {
+                  final s = _sampleEnvironments[i];
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickSampleAndGenerateHypothetical(i);
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: RaizTurTheme.borderLight),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(s['icon'] as IconData, color: RaizTurTheme.forestGreen, size: 24),
+                              const SizedBox(height: 6),
+                              Text(
+                                s['title'] as String,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   void _startFilming() {
     setState(() {
       _currentStep = RenovationFlowStep.filming;
@@ -1570,29 +1746,59 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
-                    child: Container(
-                      height: 170,
+                    child: SizedBox(
+                      height: 195,
                       width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: _showAfter
-                              ? [const Color(0xFF0E5928), const Color(0xFF1B4D3E), const Color(0xFF132A13)]
-                              : [const Color(0xFF334155), const Color(0xFF1E293B)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
                       child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Positioned(
-                            right: -20,
-                            bottom: -20,
-                            child: Icon(
-                              _showAfter ? Icons.cottage_rounded : Icons.crop_original,
-                              size: 150,
-                              color: Colors.white.withValues(alpha: 0.08),
+                          if (_showAfter)
+                            Image.asset(
+                              'assets/reforma_room.jpeg',
+                              fit: BoxFit.cover,
+                            )
+                          else
+                            Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0xFF334155), Color(0xFF1E293B)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                              child: Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      _isPhotoCaptured ? Icons.camera_alt_rounded : Icons.cottage_outlined,
+                                      size: 46,
+                                      color: Colors.white.withValues(alpha: 0.35),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _selectedPhotoTitle,
+                                      style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                          // Gradiente escuro para legibilidade do texto
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.15),
+                                  Colors.black.withValues(alpha: 0.70),
+                                ],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
                             ),
                           ),
+
                           Padding(
                             padding: const EdgeInsets.all(14),
                             child: Column(
@@ -1603,13 +1809,13 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: _showAfter ? RaizTurTheme.amberGold : Colors.white24,
+                                        color: _showAfter ? RaizTurTheme.amberGold : Colors.white.withValues(alpha: 0.25),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
-                                        _showAfter ? 'MAQUETE 3D IA (DEPOIS)' : 'AMBIENTE FILMADO (ANTES)',
+                                        _showAfter ? 'ARQUITETURA HIPOTÉTICA 3D (DEPOIS)' : 'FOTO DO SEU ESPAÇO (ANTES)',
                                         style: TextStyle(
                                           color: _showAfter ? Colors.black87 : Colors.white,
                                           fontSize: 9.5,
@@ -1617,7 +1823,14 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                                         ),
                                       ),
                                     ),
-                                    const Text('26.4 m²', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black45,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text('26.4 m²', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                    ),
                                   ],
                                 ),
                                 Column(
@@ -1625,15 +1838,16 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                                   children: [
                                     Text(
                                       _showAfter
-                                          ? 'Retrofit Sustentável & Acolhedor'
-                                          : 'Ambiente Atual',
-                                      style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
+                                          ? (_aiDiagnosisResult?['title'] ?? 'Suíte Master Biofílica com Vista')
+                                          : _selectedPhotoTitle,
+                                      style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900),
                                     ),
+                                    const SizedBox(height: 2),
                                     Text(
                                       _showAfter
-                                          ? 'Madeira de reflorestamento, piso vinílico e iluminação 3000K'
-                                          : 'Padrão básico sem valorização de diária',
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 10.5),
+                                          ? 'Madeira nobre tratada, esquadria panorâmica e iluminação cênica 3000K'
+                                          : _selectedPhotoSubtitle,
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11),
                                     ),
                                   ],
                                 ),
@@ -1737,6 +1951,85 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
         ),
 
         const SizedBox(height: 14),
+
+        // Alternador de Fotos e Ambientes de Teste Rápido
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: RaizTurTheme.borderLight),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Simular com outra foto de ambiente:',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
+                  ),
+                  InkWell(
+                    onTap: _showPhotoSelectorBottomSheet,
+                    child: const Text(
+                      'Trocar Foto',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: RaizTurTheme.forestGreen),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: List.generate(_sampleEnvironments.length, (idx) {
+                  final item = _sampleEnvironments[idx];
+                  final isSelected = _selectedPhotoTitle == item['title'];
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: InkWell(
+                        onTap: () => _pickSampleAndGenerateHypothetical(idx),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: isSelected ? RaizTurTheme.forestGreen : Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.borderLight,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                item['icon'] as IconData,
+                                size: 16,
+                                color: isSelected ? Colors.white : RaizTurTheme.forestGreen,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                item['title'] as String,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: isSelected ? Colors.white : RaizTurTheme.textDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
 
         // Memorial Descritivo (3 itens principais limpos)
         const Text(

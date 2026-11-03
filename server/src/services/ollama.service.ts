@@ -98,13 +98,8 @@ export class OllamaService {
   ): Promise<{ response: string; model: string; done: boolean }> {
     const model = customModel || this.defaultModel;
 
-    // System prompt especializado no RaizTur
-    const systemPrompt = `Você é o Arquiteto e Consultor Virtual do RaizTur, uma plataforma focada em transformar propriedades rurais e fazendas em destinos turísticos e pousadas de alto padrão ecológico no Brasil (com foco em Goiás, Cerrado e circuitos de ecoturismo).
-Seu objetivo é:
-1. Orientar produtores rurais a valorizarem suas propriedades com reformas sustentáveis, biofílicas e rústicas.
-2. Sugerir intervenções arquitetônicas práticas de baixo a médio custo com alto retorno (ROI).
-3. Orientar sobre o aumento viável da diária (ex: de R$ 180 para R$ 450/diária).
-4. Falar com tom amigável, acolhedor, profissional e direto ao ponto. Responda em português brasileiro.`;
+    // System prompt ultrarrápido especializado no RaizTur
+    const systemPrompt = `Você é o Arquiteto e Consultor Virtual do RaizTur. Responda em no MÁXIMO 2 frases curtas e práticas sobre arquitetura e turismo rural no Brasil. Seja muito conciso, acolhedor e direto ao ponto. Responda em português brasileiro.`;
 
     const formattedMessages: ChatMessage[] = [
       { role: 'system', content: systemPrompt },
@@ -115,14 +110,14 @@ Seu objetivo é:
       const res = await fetch(`${this.baseUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(6000),
         body: jsonSafeStringify({
           model,
           messages: formattedMessages,
           stream: false,
           options: {
-            temperature: 0.7,
-            num_predict: 200,
+            temperature: 0.2,
+            num_predict: 60,
           },
         }),
       });
@@ -186,14 +181,14 @@ Responda em formato estruturado claro em português.`;
       const res = await fetch(`${this.baseUrl}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(5000),
         body: jsonSafeStringify({
           model,
           prompt,
           stream: false,
           options: {
-            temperature: 0.6,
-            num_predict: 250,
+            temperature: 0.2,
+            num_predict: 80,
           },
         }),
       });
