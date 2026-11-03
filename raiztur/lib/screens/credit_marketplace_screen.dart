@@ -88,19 +88,26 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Logo RaizTur dos assets
-                RaizTurTheme.buildLogo(size: 46, radius: 12),
+                // Logo RaizTur com acabamento squircle elevado
+                RaizTurTheme.buildLogo(size: 46, radius: 14),
 
-                // Pill de Localização Central
+                // Pill de Localização Central estilo Glass/Soft UI
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
                   decoration: BoxDecoration(
                     color: RaizTurTheme.mintLight,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: RaizTurTheme.borderLight,
                       width: 1,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -108,7 +115,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                       Icon(
                         Icons.location_on,
                         color: RaizTurTheme.forestGreen,
-                        size: 13,
+                        size: 13.5,
                       ),
                       SizedBox(width: 4),
                       Text(
@@ -116,10 +123,11 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                         style: TextStyle(
                           color: RaizTurTheme.darkForest,
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
                         ),
                       ),
-                      SizedBox(width: 2),
+                      SizedBox(width: 3),
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         color: RaizTurTheme.darkForest,
@@ -129,20 +137,27 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                   ),
                 ),
 
-                // Botão de Perfil / Login
+                // Botão de Perfil / Login com formato squircle
                 InkWell(
                   onTap: () => AuthModal.show(context),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(14),
                   child: Container(
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
                       color: RaizTurTheme.mintLight,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: RaizTurTheme.borderLight,
                         width: 1.2,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: const Icon(
                       Icons.person_outline_rounded,
@@ -165,7 +180,11 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5),
                   decoration: BoxDecoration(
                     color: RaizTurTheme.amberLight,
-                    borderRadius: BorderRadius.circular(12.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: RaizTurTheme.amberGold.withValues(alpha: 0.35),
+                      width: 1,
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -182,6 +201,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                           color: RaizTurTheme.forestGreen,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
                         ),
                       ),
                     ],
@@ -195,10 +215,10 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5),
                     decoration: BoxDecoration(
                       color: RaizTurTheme.mintLight,
-                      borderRadius: BorderRadius.circular(12.5),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: RaizTurTheme.borderLight,
-                        width: 0.8,
+                        width: 1,
                       ),
                     ),
                     child: const Row(
@@ -216,6 +236,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                             color: RaizTurTheme.forestGreen,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ],
@@ -227,7 +248,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
             const SizedBox(height: 12),
 
-            // 3. Hero Section Compacta: Título "CRÉDITO TURÍSTICO" + Grafismo Botânico
+            // 3. Hero Section: Título "CRÉDITO TURÍSTICO" + Grafismo Botânico
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -275,24 +296,41 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
             const SizedBox(height: 12),
 
-            // 4. Barra de Busca e Filtro (Sleek & Compacta)
+            // 4. Barra de Busca e Filtro Estilo Neumorphism Suave da Referência
             Container(
-              height: 46,
+              height: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFDFB),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFFBFDFB),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: RaizTurTheme.borderLight,
                   width: 1.2,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.025),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.search_rounded,
-                    color: RaizTurTheme.forestGreen,
-                    size: 20,
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: RaizTurTheme.mintLight,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.search_rounded,
+                        color: RaizTurTheme.forestGreen,
+                        size: 17,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -314,16 +352,31 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                       ),
                     ),
                   ),
+                  // Botão de Filtro com formato de thumb e degradê
                   Container(
-                    padding: const EdgeInsets.all(5),
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
-                      color: RaizTurTheme.mintLight,
-                      borderRadius: BorderRadius.circular(8),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0C5428), Color(0xFF14783B)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: RaizTurTheme.forestGreen.withValues(alpha: 0.28),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    child: const Icon(
-                      Icons.tune_rounded,
-                      color: RaizTurTheme.forestGreen,
-                      size: 16,
+                    child: const Center(
+                      child: Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ),
                   ),
                 ],
@@ -332,7 +385,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
             const SizedBox(height: 12),
 
-            // 5. 4 Botões de Categorias Dinâmicos & Diferenciados
+            // 5. 4 Botões de Categorias Dinâmicos no Estilo Squircle da Referência
             Row(
               children: _categories.asMap().entries.map((entry) {
                 final idx = entry.key;
@@ -347,40 +400,40 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                     ),
                     child: InkWell(
                       onTap: () => setState(() => _selectedCategoryIndex = idx),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
-                        height: 76,
+                        height: 78,
                         decoration: BoxDecoration(
                           gradient: isSelected
                               ? const LinearGradient(
-                                  colors: [Color(0xFF0E562A), Color(0xFF14753A)],
+                                  colors: [Color(0xFF0C5428), Color(0xFF14783B)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 )
                               : null,
-                          color: isSelected ? null : RaizTurTheme.mintLight,
-                          borderRadius: BorderRadius.circular(14),
+                          color: isSelected ? null : const Color(0xFFF7FAF8),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
                                 ? const Color(0xFF22C55E)
                                 : RaizTurTheme.borderLight,
                             width: isSelected ? 1.4 : 1,
                           ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: RaizTurTheme.forestGreen.withValues(alpha: 0.28),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ]
-                              : null,
+                          boxShadow: [
+                            BoxShadow(
+                              color: isSelected
+                                  ? RaizTurTheme.forestGreen.withValues(alpha: 0.35)
+                                  : Colors.black.withValues(alpha: 0.02),
+                              blurRadius: isSelected ? 10 : 4,
+                              offset: isSelected ? const Offset(0, 4) : const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            // Micro-Tag superior diferenciada
+                            // Micro-Tag superior
                             Positioned(
                               top: 4,
                               right: 4,
@@ -391,6 +444,13 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                                       ? RaizTurTheme.amberGold
                                       : Colors.white,
                                   borderRadius: BorderRadius.circular(6),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.04),
+                                      blurRadius: 3,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
                                 ),
                                 child: Text(
                                   item['tag'] as String,
@@ -405,7 +465,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                               ),
                             ),
 
-                            // Conteúdo Central: Ícone e Título
+                            // Conteúdo Central: Ícone em Pod Squircle + Título
                             Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -414,9 +474,16 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                                     padding: const EdgeInsets.all(5),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? Colors.white.withValues(alpha: 0.18)
+                                          ? Colors.white.withValues(alpha: 0.2)
                                           : Colors.white,
-                                      shape: BoxShape.circle,
+                                      borderRadius: BorderRadius.circular(10),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.03),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 1),
+                                        ),
+                                      ],
                                     ),
                                     child: Icon(
                                       item['icon'] as IconData,
@@ -436,7 +503,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                                           : RaizTurTheme.forestGreen,
                                       fontSize: 10.5,
                                       fontWeight: isSelected
-                                          ? FontWeight.w800
+                                          ? FontWeight.w900
                                           : FontWeight.w700,
                                       letterSpacing: -0.2,
                                     ),
@@ -446,7 +513,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                                   if (isSelected) ...[
                                     const SizedBox(height: 2),
                                     Container(
-                                      width: 16,
+                                      width: 14,
                                       height: 2.5,
                                       decoration: BoxDecoration(
                                         color: RaizTurTheme.amberGold,
@@ -485,7 +552,11 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                   decoration: BoxDecoration(
                     color: RaizTurTheme.mintLight,
-                    borderRadius: BorderRadius.circular(12.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: RaizTurTheme.borderLight,
+                      width: 1,
+                    ),
                   ),
                   child: Text(
                     '${filtered.length} ofertas',
@@ -501,7 +572,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
             const SizedBox(height: 10),
 
-            // 7. Lista de Cartões de Ofertas
+            // 7. Lista de Cartões de Ofertas com o Novo Design Autêntico
             if (filtered.isEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 36),

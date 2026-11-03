@@ -116,7 +116,22 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             height: 62,
             decoration: BoxDecoration(
               color: isSelected ? RaizTurTheme.mintLight : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
+              border: isSelected
+                  ? Border.all(
+                      color: RaizTurTheme.forestGreen.withValues(alpha: 0.18),
+                      width: 1,
+                    )
+                  : null,
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: RaizTurTheme.forestGreen.withValues(alpha: 0.10),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
