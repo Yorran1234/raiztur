@@ -1,3 +1,5 @@
+import 'dart:io' show Platform, Process, File;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/credit_offer.dart';
@@ -25,6 +27,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   // Chat conversacional com IA
   bool _hasStartedChat = false;
   String _selectedEnvironment = '';
+      _selectedCustomImageFile = null;
   String _selectedStyle = '';
   double _budgetRange = 75000;
   bool _budgetConfirmed = false;
@@ -48,6 +51,9 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
 
   // Comparação Antes / Depois
   bool _showAfter = true;
+
+  // Arquivo de foto real do computador
+  File? _selectedCustomImageFile;
 
   // Foto selecionada / capturada para análise e maquete hipotética
   String _selectedPhotoTitle = 'Quarto de Fazenda Original';
@@ -176,6 +182,69 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       });
     }
     _scrollToBottom();
+  }
+
+  Future<void> _openNativeFilePicker() async {
+    try {
+      if (!kIsWeb && Platform.isWindows) {
+        // Abre o Seletor de Arquivos oficial do Windows
+        final result = await Process.run('powershell', [
+          '-NoProfile',
+          '-Command',
+          "Add-Type -AssemblyName System.Windows.Forms; \$f = New-Object System.Windows.Forms.OpenFileDialog; \$f.Filter = 'Imagens (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png|Todos os Arquivos (*.*)|*.*'; \$f.Title = 'Selecione a foto do ambiente para a IA reformar'; if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output \$f.FileName }",
+        ]);
+
+        final selectedPath = result.stdout.toString().trim();
+        if (selectedPath.isNotEmpty && File(selectedPath).existsSync()) {
+          final fileName = selectedPath.split(Platform.pathSeparator).last;
+          setState(() {
+            _selectedCustomImageFile = File(selectedPath);
+            _selectedPhotoTitle = fileName;
+            _selectedPhotoSubtitle = 'Foto selecionada do seu computador';
+            _isPhotoCaptured = true;
+            _currentStep = RenovationFlowStep.analyzing;
+            _analysisProgress = 0.0;
+            _analysisStatusText = 'Processando foto $fileName com a IA...';
+          });
+
+          _analysisTimer?.cancel();
+          _analysisTimer = Timer.periodic(const Duration(milliseconds: 220), (timer) {
+            if (!mounted) return;
+            setState(() {
+              _analysisProgress += 0.18;
+              if (_analysisProgress >= 0.4 && _analysisProgress < 0.7) {
+                _analysisStatusText = 'Gerando arquitetura 3D hipotética sobre sua foto...';
+              } else if (_analysisProgress >= 0.7) {
+                _analysisStatusText = 'Projetando madeira nobre, vidro e cálculo de valorização...';
+              }
+              if (_analysisProgress >= 1.0) {
+                _analysisTimer?.cancel();
+                _currentStep = RenovationFlowStep.projectResult;
+              }
+            });
+          });
+
+          // Diagnóstico rápido com IA
+          ApiService.generateAiRenovationDiagnosis(
+            environment: 'Ambiente Personalizado',
+            style: 'Biofílico Charme',
+            budget: _budgetRange,
+            propertyDetails: 'Foto enviada do computador: $fileName',
+          ).then((res) {
+            if (mounted) {
+              setState(() {
+                _aiDiagnosisResult = res;
+              });
+            }
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('Erro ao abrir diálogo do Windows: $e');
+    }
+
+    _showPhotoSelectorBottomSheet();
   }
 
   void _pickSampleAndGenerateHypothetical(int index) {
@@ -1793,6 +1862,11 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                               'assets/reforma_room.jpeg',
                               fit: BoxFit.cover,
                             )
+                          else if (_selectedCustomImageFile != null)
+                            Image.file(
+                              _selectedCustomImageFile!,
+                              fit: BoxFit.cover,
+                            )
                           else
                             Container(
                               decoration: const BoxDecoration(
@@ -2008,7 +2082,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                     style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
                   ),
                   InkWell(
-                    onTap: _showPhotoSelectorBottomSheet,
+                    onTap: _openNativeFilePicker,
                     child: const Text(
                       'Trocar Foto',
                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: RaizTurTheme.forestGreen),
