@@ -318,3 +318,4 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
 }
 
 export const geminiService = new GeminiService();
+

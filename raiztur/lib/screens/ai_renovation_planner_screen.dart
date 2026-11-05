@@ -227,8 +227,8 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
 
           // Diagnóstico rápido com IA
           ApiService.generateAiRenovationDiagnosis(
-            environment: 'Ambiente Personalizado',
-            style: 'Biofílico Charme',
+            environment: _selectedEnvironment.isNotEmpty ? _selectedEnvironment : 'Ambiente Personalizado',
+            style: _selectedStyle.isNotEmpty ? _selectedStyle : 'Biofílico Charme',
             budget: _budgetRange,
             propertyDetails: 'Foto enviada do computador: $fileName',
             imageBase64: _selectedCustomImageFile != null ? base64Encode(_selectedCustomImageFile!.readAsBytesSync()) : null,
@@ -1106,69 +1106,134 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                     _buildUserMessage('R\$ ${_budgetRange.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')} ★'),
                     const SizedBox(height: 14),
 
-                    // Mensagem 4 (IA): Resumo e Convite para Filmar em 360°
+                    // Mensagem 4 (IA): Resumo e Pedido para Selecionar Foto ou Gravar
                     _buildAiMessage(
-                      'Sensacional! Diretrizes definidas com sucesso:\n• Ambiente: $_selectedEnvironment\n• Estilo: $_selectedStyle\n• Teto: R\$ ${_budgetRange.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')},00\n\nAgora vamos escanear o ambiente com a câmera em 360° para captar iluminação, ângulos e sugerir os materiais ideais!',
+                      'Sensacional! Diretrizes definidas com sucesso:\n• Ambiente: $_selectedEnvironment\n• Estilo: $_selectedStyle\n• Teto: R\$ ${_budgetRange.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')},00\n\nAgora selecione uma foto do espaço no seu computador ou aponte a câmera para o Google Gemini gerar a maquete 3D!',
                     ),
                     const SizedBox(height: 16),
 
-                    // Botão para avançar para a filmagem
+                    // Card de Ação: Selecionar Foto do Computador ou Gravar com a Câmera
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFCDEBD6)),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFCDEBD6), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: const [
-                              Icon(Icons.videocam_rounded, color: RaizTurTheme.forestGreen, size: 20),
+                          const Row(
+                            children: [
+                              Icon(Icons.auto_awesome, color: RaizTurTheme.forestGreen, size: 20),
                               SizedBox(width: 8),
                               Text(
-                                'Pronto para o Scanner 3D',
+                                'Enviar Imagem do Seu Espaço',
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
                                   color: RaizTurTheme.darkForest,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Selecione uma foto salva no computador ou abra a câmera para filmar/capturar o ambiente.',
+                            style: TextStyle(fontSize: 12, color: RaizTurTheme.textMuted, height: 1.3),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Botão Principal: Selecionar Foto do Computador
                           SizedBox(
                             width: double.infinity,
-                            height: 46,
-                            child: ElevatedButton(
-                              onPressed: _startFilming,
+                            height: 48,
+                            child: ElevatedButton.icon(
+                              onPressed: _openNativeFilePicker,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: RaizTurTheme.forestGreen,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.videocam_rounded, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Avançar para Filmar o Ambiente',
-                                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Icon(Icons.arrow_forward_rounded, size: 16),
-                                ],
+                              icon: const Icon(Icons.photo_library_rounded, size: 18),
+                              label: const Text(
+                                'Selecionar Foto do Computador',
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                               ),
                             ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Botão Secundário: Gravar / Tirar com Câmera
+                          SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              onPressed: _startFilming,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: RaizTurTheme.darkForest,
+                                side: const BorderSide(color: RaizTurTheme.borderLight, width: 1.4),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                backgroundColor: const Color(0xFFF8FAFC),
+                              ),
+                              icon: const Icon(Icons.videocam_rounded, size: 18, color: RaizTurTheme.forestGreen),
+                              label: const Text(
+                                'Gravar ou Tirar com a Câmera',
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(height: 1),
+                          const SizedBox(height: 10),
+
+                          const Text(
+                            'Ou testar com um espaço rural de exemplo:',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: RaizTurTheme.textMuted),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: List.generate(_sampleEnvironments.length, (idx) {
+                              final item = _sampleEnvironments[idx];
+                              return Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                                  child: InkWell(
+                                    onTap: () => _pickSampleAndGenerateHypothetical(idx),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: RaizTurTheme.borderLight),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Icon(item['icon'] as IconData, size: 18, color: RaizTurTheme.forestGreen),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            item['title'] as String,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
                           ),
                         ],
                       ),
@@ -1176,6 +1241,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                   ],
                 ],
               ],
+              const SizedBox(height: 14),
 
               // Mensagens de conversa dinâmica com a Google Gemini
               for (final msg in _dynamicChatMessages) ...[
