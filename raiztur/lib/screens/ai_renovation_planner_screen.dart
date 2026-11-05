@@ -27,7 +27,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   // Chat conversacional com IA
   bool _hasStartedChat = false;
   String _selectedEnvironment = '';
-      _selectedCustomImageFile = null;
+
   String _selectedStyle = '';
   double _budgetRange = 75000;
   bool _budgetConfirmed = false;
@@ -430,6 +430,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       _detectedFeatures.clear();
       _dynamicChatMessages.clear();
       _aiDiagnosisResult = null;
+      _selectedCustomImageFile = null;
     });
 
     _recordingTimer?.cancel();
@@ -507,6 +508,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       _detectedFeatures.clear();
       _dynamicChatMessages.clear();
       _aiDiagnosisResult = null;
+      _selectedCustomImageFile = null;
     });
   }
 
