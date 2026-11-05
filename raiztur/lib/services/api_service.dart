@@ -164,10 +164,10 @@ class ApiService {
   }
 
   // -------------------------------------------------------------
-  // INTEGRAÇÃO IA OLLAMA (Local & Servidor)
+  // INTEGRAÇÃO IA GOOGLE GEMINI (Nuvem Oficial)
   // -------------------------------------------------------------
 
-  /// Verifica conectividade com a IA Ollama e lista modelos instalados
+  /// Verifica conectividade com o Google Gemini
   static Future<Map<String, dynamic>> checkAiStatus() async {
     try {
       final response = await http
@@ -178,16 +178,17 @@ class ApiService {
         return jsonDecode(response.body);
       }
     } catch (e) {
-      debugPrint('Ollama status check offline: $e');
+      debugPrint('Gemini status check offline: $e');
     }
     return {
       'online': false,
-      'configuredModel': 'llama3.2',
+      'provider': 'Google Gemini',
+      'configuredModel': 'gemini-3-flash-preview',
       'models': <String>[],
     };
   }
 
-  /// Envia mensagem para o chat do Arquiteto IA Ollama
+  /// Envia mensagem para o chat do Arquiteto IA Google Gemini
   static Future<String> sendAiChat({
     required List<Map<String, String>> messages,
     String? model,
@@ -202,14 +203,14 @@ class ApiService {
               if (model != null) 'model': model,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return data['response'] ?? 'Resposta recebida da IA.';
       }
     } catch (e) {
-      debugPrint('Erro ao contatar API Ollama: $e');
+      debugPrint('Erro ao contatar API Gemini: $e');
     }
 
     // Resposta de fallback imediato caso a rede ou servidor estejam offline
@@ -220,12 +221,13 @@ class ApiService {
     return 'Entendido! Essa diretriz ajuda a definir os melhores materiais locais e o cálculo exato de retorno financeiro para sua pousada.';
   }
 
-  /// Gera um plano e diagnóstico completo de reforma 3D com a IA
+  /// Gera um plano e diagnóstico completo de reforma 3D com o Google Gemini
   static Future<Map<String, dynamic>> generateAiRenovationDiagnosis({
     required String environment,
     required String style,
     required double budget,
     String? propertyDetails,
+    String? imageBase64,
   }) async {
     try {
       final response = await http
@@ -237,9 +239,10 @@ class ApiService {
               'style': style,
               'budget': budget,
               'propertyDetails': propertyDetails,
+              if (imageBase64 != null) 'imageBase64': imageBase64,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);

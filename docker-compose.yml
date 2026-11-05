@@ -65,8 +65,8 @@ services:
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD:-raiztur_secret_pass}@postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:-raiztur_super_secret_jwt_key_2026}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
       PORT: 3000
       NODE_ENV: production
     networks:

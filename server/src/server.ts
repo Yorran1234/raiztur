@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthRequest, generateToken } from './middleware/auth';
-import { ollamaService } from './services/ollama.service';
+import { geminiService } from './services/gemini.service';
 
 dotenv.config();
 
@@ -330,20 +330,20 @@ app.post('/api/renovations/plan', async (req: Request, res: Response) => {
 });
 
 // -------------------------------------------------------------
-// INTEGRAÇÃO COM IA OLLAMA (Local & Servidor VPS)
+// INTEGRAÇÃO COM IA GOOGLE GEMINI (Nuvem Oficial)
 // -------------------------------------------------------------
 
-// 1. Status e Modelos disponíveis no Ollama
+// 1. Status e Conexão com Google Gemini
 app.get('/api/ai/status', async (_req: Request, res: Response) => {
   try {
-    const status = await ollamaService.getStatus();
+    const status = await geminiService.getStatus();
     res.json(status);
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Erro ao verificar status do Ollama' });
+    res.status(500).json({ error: error.message || 'Erro ao verificar status do Gemini' });
   }
 });
 
-// 2. Chat Conversacional com Ollama
+// 2. Chat Conversacional com Google Gemini
 app.post('/api/ai/chat', async (req: Request, res: Response) => {
   try {
     const { messages, model } = req.body;
@@ -351,33 +351,34 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Array de mensagens é obrigatório.' });
     }
 
-    const reply = await ollamaService.chat(messages, model);
+    const reply = await geminiService.chat(messages, model);
     res.json(reply);
   } catch (error: any) {
     console.error('Erro no endpoint /api/ai/chat:', error);
-    res.status(500).json({ error: 'Erro ao processar mensagem com a IA Ollama' });
+    res.status(500).json({ error: 'Erro ao processar mensagem com o Google Gemini' });
   }
 });
 
-// 3. Diagnóstico e Planejamento de Reforma com IA
+// 3. Diagnóstico e Planejamento de Reforma com Google Gemini
 app.post('/api/ai/diagnose', async (req: Request, res: Response) => {
   try {
-    const { environment, style, budget, propertyDetails } = req.body;
+    const { environment, style, budget, propertyDetails, imageBase64 } = req.body;
     if (!environment || !style || budget === undefined) {
       return res.status(400).json({ error: 'Campos environment, style e budget são obrigatórios.' });
     }
 
-    const diagnosis = await ollamaService.generateRenovationDiagnosis({
+    const diagnosis = await geminiService.generateRenovationDiagnosis({
       environment,
       style,
       budget: Number(budget),
       propertyDetails,
+      imageBase64,
     });
 
     res.json(diagnosis);
   } catch (error: any) {
     console.error('Erro no endpoint /api/ai/diagnose:', error);
-    res.status(500).json({ error: 'Erro ao gerar diagnóstico de reforma' });
+    res.status(500).json({ error: 'Erro ao gerar diagnóstico de reforma com Gemini' });
   }
 });
 
