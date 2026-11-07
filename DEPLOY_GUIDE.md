@@ -1,38 +1,60 @@
-# 🚀 Deploy RaizTur (Docker Compose + Traefik existente)
+# 🚀 Deploy RaizTur (Portainer em modo Swarm + Traefik existente)
 
 - App (PWA): **https://app.raiztur.com**
 - API: **https://api.raiztur.com**
 
-A stack usa o **Traefik que já roda na VPS** (rede externa `web`, certresolver `letsencrypt`, entrypoint `websecure`) — o mesmo das suas outras stacks. Ela sobe três containers: PostgreSQL 16, API Node/Prisma e o PWA Flutter.
+O Portainer da VPS implanta stacks em **modo Swarm**, que **não compila imagens**. Por isso:
+
+1. A cada push na `main`, o **GitHub Actions** compila a API e o PWA e publica as imagens no **GitHub Container Registry** (`ghcr.io/yorran1234/raiztur-api` e `ghcr.io/yorran1234/raiztur-pwa`).
+2. A stack no Portainer só **baixa** essas imagens e sobe PostgreSQL + API + PWA.
+3. O **Traefik que já roda na VPS** (rede `web`, certresolver `letsencrypt`) publica os domínios com SSL.
 
 ```text
-        Traefik existente (80 / 443, rede "web")
-                 │                  │
-     app.raiztur.com         api.raiztur.com
-                 ▼                  ▼
-          [ raiztur_pwa ]    [ raiztur_api ] ──► [ raiztur_postgres ]
-                                 (rede interna "raiztur_internal", sem porta pública)
+ git push ──► GitHub Actions ──► ghcr.io (imagens)
+                                     │
+                                     ▼ Portainer baixa
+        Traefik existente (rede "web")
+             │                  │
+    app.raiztur.com      api.raiztur.com
+             ▼                  ▼
+       [ raiztur_pwa ]   [ raiztur_api ] ──► [ raiztur_postgres ]
+                              (rede interna, sem porta pública)
 ```
 
 ---
 
 ## 1. DNS
 
-No painel do domínio `raiztur.com`, crie dois registros **Tipo A** apontando para o IP da VPS:
+No painel do domínio `raiztur.com`, dois registros **Tipo A** apontando para o IP da VPS: `app` e `api`.
 
-| Nome  | Tipo | Valor     |
-|-------|------|-----------|
-| `app` | A    | IP da VPS |
-| `api` | A    | IP da VPS |
+## 2. Conferir as imagens no GitHub
 
-## 2. Variáveis
+No repositório, aba **Actions** ➔ workflow **Docker images** deve estar verde ✅. Se o Actions estiver desativado, ative em **Settings ➔ Actions**. Dá para rodar manualmente em **Run workflow**.
 
-| Variável            | Valor                                          |
-|---------------------|------------------------------------------------|
-| `POSTGRES_PASSWORD` | senha forte **(obrigatória)**                  |
-| `JWT_SECRET`        | chave longa e aleatória **(obrigatória)**      |
-| `GEMINI_API_KEY`    | chave da API do Gemini                         |
-| `RUN_SEED`          | `true` (dados de demonstração)                 |
+## 3. Dar acesso do Portainer às imagens (repositório privado)
+
+As imagens herdam a privacidade do repositório, então o Portainer precisa de um token:
+
+1. GitHub ➔ **Settings ➔ Developer settings ➔ Personal access tokens ➔ Tokens (classic)** ➔ **Generate new token**, marque só **`read:packages`**.
+2. Portainer ➔ **Registries** ➔ **+ Add registry** ➔ **Custom registry**:
+   - Name: `ghcr`
+   - Registry URL: `ghcr.io`
+   - Authentication: ligado ➔ usuário do GitHub dono do token + o token gerado.
+
+## 4. Criar a stack
+
+**Stacks** ➔ **+ Add stack** ➔ nome `raiztur`. Agora dá para usar qualquer método:
+- **Web editor**: cole o conteúdo de `docker-compose.yml`; ou
+- **Repository**: `https://github.com/Yorran1234/raiztur`, ref `refs/heads/main`, compose path `docker-compose.yml` (com autenticação, pois o repo é privado).
+
+**Environment variables:**
+
+| Variável            | Valor                                     |
+|---------------------|-------------------------------------------|
+| `POSTGRES_PASSWORD` | senha forte **(obrigatória)**             |
+| `JWT_SECRET`        | chave longa e aleatória **(obrigatória)** |
+| `GEMINI_API_KEY`    | chave da API do Gemini                    |
+| `RUN_SEED`          | `true` (dados de demonstração)            |
 
 Para gerar a senha e o `JWT_SECRET`:
 
@@ -40,47 +62,24 @@ Para gerar a senha e o `JWT_SECRET`:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-## 3. Deploy
+**Deploy the stack.**
 
-Faça do mesmo jeito que você implantou as suas outras stacks com `build:`.
+## 5. O que acontece na subida
 
-### Pelo terminal da VPS (SSH)
-
-```bash
-git clone https://github.com/Yorran1234/raiztur.git
-cd raiztur
-cp .env.example .env   # edite e preencha as variáveis
-docker compose up -d --build
-```
-
-Para atualizar depois de um push:
-
-```bash
-cd raiztur && git pull && docker compose up -d --build
-```
-
-### Pelo Portainer
-
-**Stacks** ➔ **+ Add stack** ➔ **Repository**:
-- Repository URL: `https://github.com/Yorran1234/raiztur`
-- Repository reference: `refs/heads/main`
-- Compose path: `docker-compose.yml`
-- Preencha as variáveis em **Environment variables**.
-
-> Se o Portainer responder com erro de **Swarm** ("build" ignorado, "networks scoped to the swarm"), ele está tratando o ambiente como Swarm, que não compila imagens. Use o caminho pelo terminal acima.
-
-## 4. O que acontece na subida
-
-- A API espera o PostgreSQL, roda `prisma migrate deploy` (cria as tabelas), depois o seed se `RUN_SEED=true`, e inicia na porta 3000.
-- O PWA é compilado com `API_URL=https://api.raiztur.com` embutido (o primeiro build do Flutter leva alguns minutos).
-- O Traefik existente detecta os dois domínios pelas labels e emite o SSL.
+- A API espera o PostgreSQL, roda `prisma migrate deploy` (cria as tabelas), o seed se `RUN_SEED=true`, e inicia na porta 3000.
+- O Traefik detecta os dois domínios pelas labels e emite o SSL.
 
 O seed usa `upsert`: ele **restaura** as ofertas, vídeos e o usuário demo (`contato@pousadarecantoverde.com.br` / `raiztur123`) a cada subida. Depois da primeira, troque `RUN_SEED` para `false` se quiser preservar alterações.
 
-## 5. Conferir
+## 6. Conferir
 
 - `https://api.raiztur.com/health` ➔ `{"status":"ok", ...}`
 - `https://app.raiztur.com` ➔ abre o app
-- Problemas: `docker logs raiztur_api` (ou Portainer ➔ Containers ➔ Logs).
+- Problemas: Portainer ➔ **Services** ➔ `raiztur_raiztur_api` ➔ **Logs**.
+
+## 7. Atualizar
+
+1. `git push` na `main` e espere o workflow **Docker images** ficar verde.
+2. Portainer ➔ **Stacks** ➔ `raiztur` ➔ **Update the stack** com **Re-pull image** ligado.
 
 > ⚠️ A senha do Postgres é gravada no volume na **primeira** subida. Trocar `POSTGRES_PASSWORD` depois não altera a senha do banco existente.

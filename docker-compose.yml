@@ -1,11 +1,16 @@
 # =============================================================
-# RaizTur - Stack (Docker Compose)
+# RaizTur - Stack para Portainer (Docker Swarm)
 #   App:  https://app.raiztur.com
 #   API:  https://api.raiztur.com
+#
+# As imagens são compiladas pelo GitHub Actions e publicadas no
+# GHCR (.github/workflows/docker-images.yml). O Swarm só baixa.
 #
 # Usa o Traefik que já roda na VPS (rede externa "web",
 # certresolver "letsencrypt", entrypoint "websecure").
 # =============================================================
+
+version: '3.8'
 
 services:
   # -------------------------------------------------------------
@@ -13,8 +18,6 @@ services:
   # -------------------------------------------------------------
   raiztur_postgres:
     image: postgres:16-alpine
-    container_name: raiztur_postgres
-    restart: always
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-raiztur_db}
       POSTGRES_USER: ${POSTGRES_USER:-raiztur_user}
@@ -28,6 +31,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
 
   # -------------------------------------------------------------
   # Backend API (Node.js + Prisma ORM)
@@ -35,13 +42,7 @@ services:
   # (RUN_SEED) e inicia.
   # -------------------------------------------------------------
   raiztur_api:
-    build:
-      context: ./server
-      dockerfile: Dockerfile
-    container_name: raiztur_api
-    restart: always
-    depends_on:
-      - raiztur_postgres
+    image: ghcr.io/yorran1234/raiztur-api:latest
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD}@raiztur_postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
@@ -50,39 +51,47 @@ services:
       RUN_SEED: ${RUN_SEED:-true}
       PORT: 3000
       NODE_ENV: production
-    labels:
+    networks:
+      - web
+      - raiztur_internal
+    # Labels de container (Traefik com provider docker)
+    labels: &raiztur_api_labels
       - "traefik.enable=true"
       - "traefik.docker.network=web"
+      - "traefik.swarm.network=web"
       - "traefik.http.routers.raiztur_api.rule=Host(`api.raiztur.com`)"
       - "traefik.http.routers.raiztur_api.entrypoints=websecure"
       - "traefik.http.routers.raiztur_api.tls.certresolver=letsencrypt"
       - "traefik.http.services.raiztur_api.loadbalancer.server.port=3000"
-    networks:
-      - web
-      - raiztur_internal
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      # Labels de serviço (Traefik com provider swarm)
+      labels: *raiztur_api_labels
 
   # -------------------------------------------------------------
   # Frontend PWA Web (Flutter Web servido pelo Nginx)
   # -------------------------------------------------------------
   raiztur_pwa:
-    build:
-      context: ./raiztur
-      dockerfile: Dockerfile
-      args:
-        - API_URL=https://api.raiztur.com
-    container_name: raiztur_pwa
-    restart: always
-    depends_on:
-      - raiztur_api
-    labels:
+    image: ghcr.io/yorran1234/raiztur-pwa:latest
+    networks:
+      - web
+    # Labels de container (Traefik com provider docker)
+    labels: &raiztur_pwa_labels
       - "traefik.enable=true"
       - "traefik.docker.network=web"
+      - "traefik.swarm.network=web"
       - "traefik.http.routers.raiztur_pwa.rule=Host(`app.raiztur.com`)"
       - "traefik.http.routers.raiztur_pwa.entrypoints=websecure"
       - "traefik.http.routers.raiztur_pwa.tls.certresolver=letsencrypt"
       - "traefik.http.services.raiztur_pwa.loadbalancer.server.port=80"
-    networks:
-      - web
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      # Labels de serviço (Traefik com provider swarm)
+      labels: *raiztur_pwa_labels
 
 volumes:
   raiztur_postgres_data:
@@ -91,3 +100,4 @@ networks:
   web:
     external: true
   raiztur_internal:
+    driver: overlay
