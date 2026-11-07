@@ -7,9 +7,8 @@
 # GHCR (.github/workflows/docker-images.yml). O Swarm só baixa.
 #
 # Usa o Traefik que já roda na VPS (certresolver "letsencrypt",
-# entrypoint "websecure"). Como a rede "web" do Traefik é local e o
-# Swarm não usa redes locais, a stack cria a rede overlay
-# "raiztur_public" e o Traefik é conectado a ela.
+# entrypoint "websecure"), pela rede overlay "traefik_public",
+# na qual o Traefik já está conectado.
 # =============================================================
 
 version: '3.8'
@@ -54,13 +53,12 @@ services:
       PORT: 3000
       NODE_ENV: production
     networks:
-      - raiztur_public
+      - traefik_public
       - raiztur_internal
     # Labels de container (Traefik com provider docker)
     labels: &raiztur_api_labels
       - "traefik.enable=true"
-      - "traefik.docker.network=raiztur_public"
-      - "traefik.swarm.network=raiztur_public"
+      - "traefik.docker.network=traefik_public"
       - "traefik.http.routers.raiztur_api.rule=Host(`api.raiztur.com`)"
       - "traefik.http.routers.raiztur_api.entrypoints=websecure"
       - "traefik.http.routers.raiztur_api.tls.certresolver=letsencrypt"
@@ -78,12 +76,11 @@ services:
   raiztur_pwa:
     image: ghcr.io/yorran1234/raiztur-pwa:latest
     networks:
-      - raiztur_public
+      - traefik_public
     # Labels de container (Traefik com provider docker)
     labels: &raiztur_pwa_labels
       - "traefik.enable=true"
-      - "traefik.docker.network=raiztur_public"
-      - "traefik.swarm.network=raiztur_public"
+      - "traefik.docker.network=traefik_public"
       - "traefik.http.routers.raiztur_pwa.rule=Host(`app.raiztur.com`)"
       - "traefik.http.routers.raiztur_pwa.entrypoints=websecure"
       - "traefik.http.routers.raiztur_pwa.tls.certresolver=letsencrypt"
@@ -99,11 +96,8 @@ volumes:
   raiztur_postgres_data:
 
 networks:
-  # Rede pública da stack. O container do Traefik precisa entrar nela
-  # (Portainer > Containers > traefik > Connected networks > raiztur_public).
-  raiztur_public:
-    name: raiztur_public
-    driver: overlay
-    attachable: true
+  # Rede overlay do Traefik (já existe na VPS)
+  traefik_public:
+    external: true
   raiztur_internal:
     driver: overlay
