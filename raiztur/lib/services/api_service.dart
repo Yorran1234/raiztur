@@ -284,6 +284,19 @@ class ApiService {
     throw ApiException(_errorMessage(response, 'A IA não conseguiu montar a visualização.'));
   }
 
+  /// Diagnóstico inteligente: já tem x quer criar. Retorna null se a IA não responder.
+  static Future<Map<String, dynamic>?> diagnose({required List<String> has, required List<String> wants}) async {
+    try {
+      final response = await http
+          .post(Uri.parse('$baseUrl/api/diagnosis'), headers: _jsonHeaders, body: jsonEncode({'has': has, 'wants': wants}))
+          .timeout(const Duration(seconds: 50));
+      if (response.statusCode == 200) return jsonDecode(response.body);
+    } catch (e) {
+      debugPrint('Diagnóstico IA indisponível: $e');
+    }
+    return null;
+  }
+
   static String _errorMessage(http.Response response, String fallback) {
     try {
       final data = jsonDecode(response.body);

@@ -252,6 +252,24 @@ Proponha de 2 a 3 conceitos diferentes entre si, cada um usando os espaços que 
     return this.generateJson(parts, 180000);
   }
 
+  /** Diagnóstico inteligente: cruza o que o negócio já tem com o que quer criar e aponta o desafio. */
+  async diagnose(has: string[], wants: string[], notes?: string): Promise<any> {
+    return this.generateJson([{
+      text: `O produtor rural contou:
+- O que já tem: ${has.join(', ') || 'nada informado'}
+- O que quer criar: ${wants.join(', ') || 'nada informado'}
+${notes ? '- Observações: ' + notes : ''}
+
+Cruze o que existe com o que ele quer construir e aponte o principal desafio do negócio (ex.: "a marca ainda é vista só como pesque e pague").
+Responda neste JSON:
+{
+  "challenge": "Desafio: ... (1 frase curta, começando com 'Desafio:')",
+  "opportunities": ["3 oportunidades curtas, em linguagem simples"],
+  "firstSteps": ["3 primeiros passos práticos, curtos"]
+}`,
+    }], 45000);
+  }
+
   /** Passo 4: para o conceito escolhido, mostra o depois de cada espaço e o que investir. */
   async visualize(analysis: any, concept: any, media: MediaRef[]): Promise<any> {
     const spaces = (analysis.spaces || []).filter((s: any) => (concept.spaceIds || []).includes(s.id)).slice(0, 3);

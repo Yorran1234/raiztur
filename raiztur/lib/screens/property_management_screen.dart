@@ -4,6 +4,7 @@ import '../models/property_profile.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
+import 'regulation_page.dart';
 
 /// Aba Pousada: o que você quer fazer? → quartos, adicionar quarto,
 /// números da pousada, atividades ou trocar de propriedade.
@@ -304,6 +305,12 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               ),
               ChoiceCard(icon: Icons.add_home_outlined, title: 'Adicionar um quarto', description: 'Quarto, chalé, suíte ou camping', onTap: _startAddRoom),
               ChoiceCard(icon: Icons.bar_chart_rounded, title: 'Ver como está a pousada', description: 'Ganhos, ocupação e diária', onTap: () => _go(_View.numbers)),
+              ChoiceCard(
+                icon: Icons.gavel_rounded,
+                title: 'Regulamentação',
+                description: 'Cadastros, licenças e normas do negócio',
+                onTap: () => RegulationPage.open(context),
+              ),
               ChoiceCard(icon: Icons.eco_outlined, title: 'Atividades da propriedade', description: p.tourismVocationalFocus, onTap: () => _go(_View.activities)),
               if (_properties.length > 1)
                 ChoiceCard(icon: Icons.swap_horiz_rounded, title: 'Trocar de propriedade', description: 'Agora: ${p.name}', onTap: () => _go(_View.switchProperty)),

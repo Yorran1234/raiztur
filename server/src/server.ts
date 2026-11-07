@@ -510,6 +510,24 @@ app.post('/api/products/:id/analyze', async (req: Request, res: Response) => {
   }
 });
 
+// Diagnóstico inteligente: já tem x quer criar -> desafio
+app.post('/api/diagnosis', async (req: Request, res: Response) => {
+  try {
+    const has = Array.isArray(req.body?.has) ? req.body.has.map(String).slice(0, 20) : [];
+    const wants = Array.isArray(req.body?.wants) ? req.body.wants.map(String).slice(0, 20) : [];
+    if (has.length === 0 && wants.length === 0) return res.status(400).json({ error: 'Conte o que o negócio já tem ou quer criar.' });
+    const out = await formatterService.diagnose(has, wants, typeof req.body?.notes === 'string' ? req.body.notes.slice(0, 500) : undefined);
+    res.json({
+      challenge: String(out.challenge || ''),
+      opportunities: Array.isArray(out.opportunities) ? out.opportunities.map(String).slice(0, 4) : [],
+      firstSteps: Array.isArray(out.firstSteps) ? out.firstSteps.map(String).slice(0, 4) : [],
+    });
+  } catch (error: any) {
+    console.error('Erro no diagnóstico:', error?.message);
+    res.status(502).json({ error: 'A IA não respondeu agora.' });
+  }
+});
+
 // Passo 4: como ficaria + infraestrutura a investir
 app.post('/api/products/:id/visualize', async (req: Request, res: Response) => {
   try {

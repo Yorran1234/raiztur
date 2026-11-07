@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
+import '../models/credit_documents.dart';
 import '../models/credit_offer.dart';
 import '../models/property_profile.dart';
 import '../theme/raiztur_theme.dart';
@@ -28,7 +29,7 @@ class CreditRequestPage extends StatefulWidget {
   State<CreditRequestPage> createState() => _CreditRequestPageState();
 }
 
-enum _Step { amount, customAmount, installments, grace, result, review, sending, done }
+enum _Step { amount, customAmount, installments, grace, result, docs, docsCheck, review, sending, done }
 
 class _CreditRequestPageState extends State<CreditRequestPage> {
   static const _minAmount = 5000.0;
@@ -46,6 +47,17 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
   int? _installments;
   bool? _grace;
   bool _confirmed = false;
+
+  // Conferência de documentos
+  late final List<CreditRequirement> _reqs = requirementsFor(offer);
+  final Map<String, bool> _has = {};
+  int _docIndex = 0;
+
+  /// Revendo só os documentos que faltavam (após "Já consegui")
+  bool _rechecking = false;
+
+  List<CreditRequirement> get _missingRequired => _reqs.where((r) => r.required && _has[r.id] != true).toList();
+  List<CreditRequirement> get _missingOptional => _reqs.where((r) => !r.required && _has[r.id] != true).toList();
   String? _protocol;
 
   late double _customAmount = _round5k(widget.initialAmount ?? 50000).clamp(_minAmount, _maxAmount).toDouble();
@@ -87,8 +99,18 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         _go(_Step.installments, forward: false);
       case _Step.result:
         _go(_Step.grace, forward: false);
+      case _Step.docs:
+        if (_docIndex > 0) {
+          setState(() => _docIndex--);
+          _go(_Step.docs, forward: false);
+        } else {
+          _go(_Step.result, forward: false);
+        }
+      case _Step.docsCheck:
+        setState(() => _docIndex = _reqs.length - 1);
+        _go(_Step.docs, forward: false);
       case _Step.review:
-        _go(_Step.result, forward: false);
+        _go(_Step.docsCheck, forward: false);
       case _Step.sending:
       case _Step.done:
         Navigator.of(context).pop();
@@ -127,7 +149,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
       },
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: _step, forward: _forward, child: _buildStep())),
+        body: SafeArea(child: FlowSwitcher(stepKey: '$_step$_docIndex', forward: _forward, child: _buildStep())),
       ),
     );
   }
@@ -141,7 +163,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         return FlowStepView(
           activity: activity,
           step: 1,
-          totalSteps: 5,
+          totalSteps: 7,
           title: 'Quanto dinheiro você precisa?',
           subtitle: 'Toque no valor mais perto do que você precisa. Dá para ajustar depois.',
           answers: [FlowAnswer('Linha', '${offer.lineName} • ${offer.bankName}')],
@@ -173,7 +195,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         return FlowStepView(
           activity: activity,
           step: 1,
-          totalSteps: 5,
+          totalSteps: 7,
           title: 'Escolha o valor',
           subtitle: 'Arraste a bolinha ou use os botões de menos e mais.',
           onBack: _back,
@@ -218,7 +240,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         return FlowStepView(
           activity: activity,
           step: 2,
-          totalSteps: 5,
+          totalSteps: 7,
           title: 'Em quantas vezes quer pagar?',
           subtitle: 'Mais vezes = parcela menor, mas paga mais juros no total.',
           answers: _answers,
@@ -242,7 +264,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         return FlowStepView(
           activity: activity,
           step: 3,
-          totalSteps: 5,
+          totalSteps: 7,
           title: 'Quer um tempo antes de começar a pagar?',
           subtitle: 'É a carência: você recebe o dinheiro e só começa a pagar depois.',
           answers: _answers,
@@ -274,13 +296,17 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
         return FlowStepView(
           activity: activity,
           step: 4,
-          totalSteps: 5,
+          totalSteps: 7,
           title: 'Sua parcela fica assim',
           subtitle: 'É uma estimativa. Simular não tem compromisso e não mexe no seu score.',
           answers: _answers,
           onBack: _back,
-          primaryLabel: 'Quero pedir este crédito',
-          onPrimary: () => _go(_Step.review),
+          primaryLabel: 'Quero pedir: conferir documentos',
+          primaryIcon: Icons.fact_check_outlined,
+          onPrimary: () {
+            setState(() => _docIndex = 0);
+            _go(_Step.docs);
+          },
           children: [
             Container(
               padding: const EdgeInsets.all(20),
@@ -311,11 +337,17 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
           ],
         );
 
+      case _Step.docs:
+        return _buildDoc(_reqs[_docIndex]);
+
+      case _Step.docsCheck:
+        return _buildDocsCheck();
+
       case _Step.review:
         return FlowStepView(
           activity: activity,
-          step: 5,
-          totalSteps: 5,
+          step: 7,
+          totalSteps: 7,
           title: 'Confira antes de enviar',
           subtitle: 'Este é o dossiê que vai para o banco. Veja se está tudo certo.',
           answers: _answers,
@@ -345,6 +377,9 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
               ('Iluminação cênica quente e enxoval alto padrão', 'R\$ 12.000,00'),
               ('Deck panorâmico rústico e área instagramável', 'R\$ 14.500,00'),
               ('Sinalização turística e adequação do restaurante caipira', 'R\$ 8.000,00'),
+            ]),
+            _section(Icons.fact_check_outlined, 'Documentos conferidos', [
+              for (final r in _reqs) (r.title, _has[r.id] == true ? 'Tenho' : (r.required ? 'Falta' : 'Não tenho (opcional)')),
             ]),
             _section(Icons.show_chart_rounded, 'Retorno esperado', [
               ('Diária atual', formatReais(_property.currentDailyRate)),
@@ -393,6 +428,186 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
           ],
         );
     }
+  }
+
+  /// Um documento por tela: o que é + "Sim, tenho" / "Ainda não tenho".
+  Widget _buildDoc(CreditRequirement r) {
+    final n = _docIndex + 1;
+    void answer(bool has) {
+      setState(() => _has[r.id] = has);
+      if (_rechecking) {
+        // vai para o próximo obrigatório que ainda falta, ou para a conferência
+        final next = _reqs.indexWhere((x) => x.required && _has[x.id] != true && _reqs.indexOf(x) > _docIndex);
+        if (next >= 0) {
+          setState(() => _docIndex = next);
+          _go(_Step.docs);
+        } else {
+          setState(() => _rechecking = false);
+          _go(_Step.docsCheck);
+        }
+        return;
+      }
+      if (_docIndex < _reqs.length - 1) {
+        setState(() => _docIndex++);
+        _go(_Step.docs);
+      } else {
+        _go(_Step.docsCheck);
+      }
+    }
+
+    return FlowStepView(
+      activity: 'DOCUMENTO $n DE ${_reqs.length}',
+      step: 5,
+      totalSteps: 7,
+      title: r.question,
+      answers: _answers,
+      onBack: _back,
+      children: [
+        PlainCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: RaizTurTheme.mintLight, borderRadius: BorderRadius.circular(12)),
+                child: Icon(r.icon, color: RaizTurTheme.forestGreen, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.title, style: FlowText.cardTitle),
+                    const SizedBox(height: 4),
+                    Text(r.what, style: FlowText.body),
+                    const SizedBox(height: 8),
+                    Text(r.required ? 'Obrigatório' : 'Opcional',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: r.required ? const Color(0xFF8C1D18) : RaizTurTheme.textMuted)),
+                    if (r.reason != null) Text(r.reason!, style: FlowText.cardText),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        ChoiceCard(
+          icon: Icons.check_circle_outline_rounded,
+          title: 'Sim, tenho',
+          state: _has[r.id] == true ? ChoiceState.selected : ChoiceState.normal,
+          onTap: () => answer(true),
+        ),
+        ChoiceCard(
+          icon: Icons.help_outline_rounded,
+          title: 'Ainda não tenho',
+          description: 'No final mostramos como conseguir',
+          state: _has[r.id] == false ? ChoiceState.selected : ChoiceState.normal,
+          onTap: () => answer(false),
+        ),
+      ],
+    );
+  }
+
+  /// Resultado da conferência: libera o pedido ou mostra o passo a passo do que falta.
+  Widget _buildDocsCheck() {
+    final missing = _missingRequired;
+    final optional = _missingOptional;
+    final ok = missing.isEmpty;
+    final have = _reqs.where((r) => _has[r.id] == true).length;
+
+    return FlowStepView(
+      activity: 'DOCUMENTOS',
+      step: 6,
+      totalSteps: 7,
+      title: ok ? 'Documentação completa!' : (missing.length == 1 ? 'Falta 1 documento obrigatório' : 'Faltam ${missing.length} documentos obrigatórios'),
+      subtitle: ok
+          ? 'Você tem tudo o que o banco costuma pedir. Agora confira o pedido e envie.'
+          : 'Sem eles o banco não aprova o crédito. Veja abaixo como conseguir cada um. Quando tiver, volte aqui e confira de novo.',
+      answers: _answers,
+      onBack: _back,
+      primaryLabel: ok ? 'Conferir e enviar o pedido' : null,
+      onPrimary: ok ? () => _go(_Step.review) : null,
+      children: [
+        PlainCard(
+          child: Row(
+            children: [
+              Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 34, color: ok ? RaizTurTheme.forestGreen : const Color(0xFFB3261E)),
+              const SizedBox(width: 12),
+              Expanded(child: Text('$have de ${_reqs.length} documentos prontos', style: FlowText.cardTitle)),
+            ],
+          ),
+        ),
+        for (final r in missing) _howToCard(r, required: true),
+        if (optional.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          const Text('Opcionais (não impedem o pedido)', style: FlowText.cardTitle),
+          const SizedBox(height: 8),
+          for (final r in optional) _howToCard(r, required: false),
+        ],
+        if (!ok) ...[
+          const SizedBox(height: 6),
+          PrimaryButton(
+            label: 'Já consegui, conferir de novo',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              setState(() {
+                _docIndex = _reqs.indexOf(missing.first);
+                _rechecking = true;
+              });
+              _go(_Step.docs, forward: false);
+            },
+          ),
+          const SizedBox(height: 10),
+          SecondaryButton(label: 'Voltar depois', icon: Icons.schedule_rounded, onPressed: () => Navigator.of(context).pop()),
+        ],
+        const SizedBox(height: 12),
+        const HelpTip('Esta lista é uma orientação. Na análise, o banco pode pedir outros documentos.', icon: Icons.info_outline_rounded),
+      ],
+    );
+  }
+
+  Widget _howToCard(CreditRequirement r, {required bool required}) {
+    return PlainCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(r.icon, color: required ? const Color(0xFFB3261E) : RaizTurTheme.textMuted, size: 24),
+            const SizedBox(width: 10),
+            Expanded(child: Text(r.title, style: FlowText.cardTitle)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: required ? const Color(0xFFFDECEA) : const Color(0xFFF1F4F2), borderRadius: BorderRadius.circular(8)),
+              child: Text(required ? 'Falta' : 'Opcional',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: required ? const Color(0xFF8C1D18) : RaizTurTheme.textMuted)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          const Text('Como conseguir:', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
+          const SizedBox(height: 4),
+          ...List.generate(
+            r.howTo.length,
+            (i) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: RaizTurTheme.mintLight,
+                    child: Text('${i + 1}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(r.howTo[i], style: FlowText.body)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _roundButton(IconData icon, String tooltip, VoidCallback onTap) => IconButton.filledTonal(

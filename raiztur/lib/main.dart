@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'app_nav.dart';
+import 'models/journey.dart';
+import 'screens/journey_screen.dart';
 import 'screens/tourism_product_builder_screen.dart';
 import 'screens/credit_marketplace_screen.dart';
 import 'screens/property_management_screen.dart';
@@ -56,13 +59,34 @@ class MainNavigationShell extends StatefulWidget {
 }
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
-  int _currentIndex = 0;
+  int get _currentIndex => AppNav.tab.value;
 
-  void switchTab(int index) {
-    setState(() => _currentIndex = index);
+  void switchTab(int index) => _select(index);
+
+  void _select(int index) {
+    // marca a etapa da jornada como visitada quando o produtor abre a aba
+    const visits = {AppNav.credito: 'credito', AppNav.produto: 'produto', AppNav.edutur: 'aprender'};
+    final v = visits[index];
+    if (v != null) JourneyStore.visit(v);
+    AppNav.go(index);
   }
 
+  @override
+  void initState() {
+    super.initState();
+    AppNav.tab.addListener(_onTab);
+  }
+
+  @override
+  void dispose() {
+    AppNav.tab.removeListener(_onTab);
+    super.dispose();
+  }
+
+  void _onTab() => setState(() {});
+
   final List<Widget> _screens = const [
+    JourneyScreen(),
     CreditMarketplaceScreen(),
     TourismProductBuilderScreen(),
     TutorialsScreen(),
@@ -91,13 +115,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           child: SizedBox(
             height: 78,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: Row(
                 children: [
-                  _buildNavItem(0, Icons.account_balance_wallet_outlined, 'Crédito'),
-                  _buildNavItem(1, Icons.auto_awesome_rounded, 'Produto IA'),
-                  _buildNavItem(2, Icons.play_circle_outline_rounded, 'EduTur'),
-                  _buildNavItem(3, Icons.home_outlined, 'Pousada'),
+                  _buildNavItem(AppNav.inicio, Icons.route_rounded, 'Início'),
+                  _buildNavItem(AppNav.credito, Icons.account_balance_wallet_outlined, 'Crédito'),
+                  _buildNavItem(AppNav.produto, Icons.auto_awesome_rounded, 'Produto IA'),
+                  _buildNavItem(AppNav.edutur, Icons.play_circle_outline_rounded, 'EduTur'),
+                  _buildNavItem(AppNav.pousada, Icons.home_outlined, 'Pousada'),
                 ],
               ),
             ),
@@ -119,10 +144,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           button: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => setState(() => _currentIndex = index),
+            onTap: () => _select(index),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
+              margin: const EdgeInsets.symmetric(horizontal: 1),
               decoration: BoxDecoration(
                 color: isSelected ? RaizTurTheme.mintLight : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
@@ -137,7 +162,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 12.5,
                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                       color: color,
                     ),
