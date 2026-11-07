@@ -4,6 +4,8 @@
 #   API:  https://api.raiztur.com
 # =============================================================
 
+version: '3.8'
+
 services:
   # -------------------------------------------------------------
   # Traefik v3 - Reverse Proxy & SSL Automático (Let's Encrypt)
@@ -64,9 +66,10 @@ services:
     image: raiztur-api:latest
     container_name: raiztur_api
     restart: always
+    # Lista simples (compatível com o Portainer); a própria API
+    # espera o banco ficar pronto antes de aplicar as migrações.
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}

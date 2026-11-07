@@ -39,5 +39,5 @@ COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
 EXPOSE 3000
 
-# 1) aplica as migrações  2) popula o banco (RUN_SEED=true)  3) inicia a API
-CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$RUN_SEED\" = \"true\" ]; then node dist-seed/seed.js; fi && npm start"]
+# 1) espera o banco e aplica as migrações  2) popula o banco (RUN_SEED=true)  3) inicia a API
+CMD ["sh", "-c", "until npx prisma migrate deploy; do echo 'Aguardando o PostgreSQL...'; sleep 3; done && if [ \"$RUN_SEED\" = \"true\" ]; then node dist-seed/seed.js; fi && npm start"]
