@@ -2,9 +2,12 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
+import path from 'path';
+import jwt from 'jsonwebtoken';
 import { authMiddleware, AuthRequest, generateToken } from './middleware/auth';
 import { geminiService } from './services/gemini.service';
+import { formatterService, UPLOAD_DIR, MediaRef } from './services/formatter.service';
 
 dotenv.config();
 
@@ -380,6 +383,167 @@ app.post('/api/ai/diagnose', async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Erro no endpoint /api/ai/diagnose:', error);
     res.status(500).json({ error: 'Erro ao gerar diagnóstico de reforma com Gemini' });
+  }
+});
+
+// -------------------------------------------------------------
+// FORMATADOR DE PRODUTO TURÍSTICO (IA)
+// -------------------------------------------------------------
+
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 80);
+
+function optionalUserId(req: Request): string | undefined {
+  const h = req.headers.authorization;
+  if (!h?.startsWith('Bearer ')) return undefined;
+  try {
+    return (jwt.verify(h.split(' ')[1], process.env.JWT_SECRET || 'raiztur_super_secret_jwt_key_2026') as any).userId;
+  } catch {
+    return undefined;
+  }
+}
+
+function mediaUrl(req: Request, id: string) {
+  const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol;
+  return `${proto}://${req.get('host')}/api/media/${id}`;
+}
+
+async function loadMediaRefs(media: any): Promise<MediaRef[]> {
+  const list = Array.isArray(media) ? media : [];
+  const assets = await prisma.mediaAsset.findMany({ where: { id: { in: list.map((m: any) => m.mediaId) } } });
+  return list
+    .map((m: any) => {
+      const a = assets.find((x) => x.id === m.mediaId);
+      return a && { mediaId: a.id, area: String(m.area || 'Área'), kind: a.kind === 'video' ? 'video' : 'photo', mimeType: a.mimeType, fileName: a.fileName };
+    })
+    .filter(Boolean) as MediaRef[];
+}
+
+// Upload de foto ou vídeo (corpo binário, Content-Type image/* ou video/*)
+app.post(
+  '/api/media',
+  express.raw({ type: ['image/*', 'video/*'], limit: `${MAX_UPLOAD_MB}mb` }),
+  async (req: Request, res: Response) => {
+    try {
+      const mimeType = (req.headers['content-type'] || '').split(';')[0].trim();
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0 || !/^(image|video)\//.test(mimeType)) {
+        return res.status(400).json({ error: 'Envie uma foto ou vídeo.' });
+      }
+      const { fileName } = formatterService.saveFile(req.body, mimeType);
+      const asset = await prisma.mediaAsset.create({
+        data: { kind: mimeType.startsWith('video/') ? 'video' : 'photo', mimeType, fileName, size: req.body.length },
+      });
+      res.status(201).json({ id: asset.id, kind: asset.kind, mimeType, size: asset.size, url: mediaUrl(req, asset.id) });
+    } catch (error: any) {
+      console.error('Erro no upload de mídia:', error);
+      res.status(500).json({ error: 'Não foi possível salvar o arquivo.' });
+    }
+  },
+);
+
+app.get('/api/media/:id', async (req: Request, res: Response) => {
+  try {
+    const asset = await prisma.mediaAsset.findUnique({ where: { id: req.params.id } });
+    if (!asset) return res.status(404).end();
+    res.setHeader('Content-Type', asset.mimeType);
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    res.sendFile(path.join(UPLOAD_DIR, path.basename(asset.fileName)), (err) => {
+      if (err && !res.headersSent) res.status(404).end();
+    });
+  } catch {
+    res.status(404).end();
+  }
+});
+
+// Cria um produto em formatação com as respostas do passo "Seu negócio"
+app.post('/api/products', async (req: Request, res: Response) => {
+  try {
+    const product = await prisma.tourismProduct.create({
+      data: { profile: req.body?.profile ?? {}, media: req.body?.media ?? [], userId: optionalUserId(req) },
+    });
+    res.status(201).json(product);
+  } catch (error: any) {
+    console.error('Erro ao criar produto:', error);
+    res.status(500).json({ error: 'Não foi possível salvar o produto.' });
+  }
+});
+
+app.get('/api/products/:id', async (req: Request, res: Response) => {
+  try {
+    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+    if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+    res.json(product);
+  } catch {
+    res.status(404).json({ error: 'Produto não encontrado.' });
+  }
+});
+
+app.patch('/api/products/:id', async (req: Request, res: Response) => {
+  try {
+    const { profile, media, title } = req.body || {};
+    const product = await prisma.tourismProduct.update({
+      where: { id: req.params.id },
+      data: { ...(profile !== undefined && { profile }), ...(media !== undefined && { media }), ...(title !== undefined && { title }) },
+    });
+    res.json(product);
+  } catch {
+    res.status(404).json({ error: 'Produto não encontrado.' });
+  }
+});
+
+// Passos 1-3: análise das fotos e vídeos e ideias de produto
+app.post('/api/products/:id/analyze', async (req: Request, res: Response) => {
+  try {
+    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+    if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+    const media = await loadMediaRefs(product.media);
+    if (media.length === 0) return res.status(400).json({ error: 'Envie ao menos uma foto ou vídeo da propriedade.' });
+
+    const analysis = await formatterService.analyzeProperty(product.profile, media);
+    const updated = await prisma.tourismProduct.update({
+      where: { id: product.id },
+      data: { analysis, status: 'analyzed', chosenConceptId: null, visualization: Prisma.DbNull },
+    });
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Erro na análise do formatador:', error);
+    res.status(502).json({ error: 'A IA não conseguiu analisar agora. Tente de novo em instantes.' });
+  }
+});
+
+// Passo 4: como ficaria + infraestrutura a investir
+app.post('/api/products/:id/visualize', async (req: Request, res: Response) => {
+  try {
+    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+    if (!product?.analysis) return res.status(400).json({ error: 'Analise a propriedade primeiro.' });
+    const analysis = product.analysis as any;
+    const concept = (analysis.concepts || []).find((c: any) => c.id === req.body?.conceptId);
+    if (!concept) return res.status(400).json({ error: 'Escolha uma das ideias de produto.' });
+
+    const media = await loadMediaRefs(product.media);
+    const vis = await formatterService.visualize(analysis, concept, media);
+
+    // Salva as imagens geradas como mídia do produto
+    for (const s of vis.spaces) {
+      if (s.after) {
+        const { fileName } = formatterService.saveFile(s.after.data, s.after.mimeType);
+        const asset = await prisma.mediaAsset.create({
+          data: { kind: 'generated', mimeType: s.after.mimeType, fileName, size: s.after.data.length },
+        });
+        (s as any).afterMediaId = asset.id;
+      } else {
+        (s as any).afterMediaId = null;
+      }
+      delete (s as any).after;
+    }
+
+    const updated = await prisma.tourismProduct.update({
+      where: { id: product.id },
+      data: { chosenConceptId: concept.id, title: concept.title, visualization: vis as any, status: 'visualized' },
+    });
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Erro na visualização do formatador:', error);
+    res.status(502).json({ error: 'A IA não conseguiu montar a visualização agora. Tente de novo.' });
   }
 });
 

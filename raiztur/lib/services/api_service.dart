@@ -221,65 +221,82 @@ class ApiService {
     return 'Entendido! Essa diretriz ajuda a definir os melhores materiais locais e o cálculo exato de retorno financeiro para sua pousada.';
   }
 
-  /// Gera um plano e diagnóstico completo de reforma 3D com o Google Gemini
-  static Future<Map<String, dynamic>> generateAiRenovationDiagnosis({
-    required String environment,
-    required String style,
-    required double budget,
-    String? propertyDetails,
-    String? imageBase64,
-  }) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/ai/diagnose'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'environment': environment,
-              'style': style,
-              'budget': budget,
-              'propertyDetails': propertyDetails,
-              if (imageBase64 != null) 'imageBase64': imageBase64,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+  // -------------------------------------------------------------
+  // FORMATADOR DE PRODUTO TURÍSTICO (IA)
+  // -------------------------------------------------------------
 
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body);
-      }
-    } catch (e) {
-      debugPrint('Erro no diagnóstico IA via API: $e');
-    }
+  static Map<String, String> get _jsonHeaders => {
+        'Content-Type': 'application/json',
+        if (userToken != null) 'Authorization': 'Bearer $userToken',
+      };
 
-    // Fallback nativo
-    final currentRate = 180;
-    final projectedRate = style.toLowerCase().contains('charme') ? 480 : 380;
-    final fallbackPrompt = Uri.encodeComponent(
-        'photorealistic 8k architectural interior design render luxury eco lodge $environment $style style brazilian rural tourism reclaimed wood panoramic glass windows warm lighting 8k');
-    return {
-      'title': 'Projeto 3D • $environment Estilo $style',
-      'summary':
-          'Diagnóstico gerado para modernização do espaço rural com foco em experiência autêntica, sustentabilidade e alto índice de ocupação turística.',
-      'estimatedCost': budget,
-      'estimatedRoiMonths': 14,
-      'currentEstimatedDailyRate': currentRate,
-      'projectedDailyRate': projectedRate,
-      'potentialIncreasePercent': 111,
-      'keyImprovements': [
-        'Piso amadeirado rústico térmico e antiderrapante',
-        'Esquadrias amplas maximizando iluminação e ventilação natural',
-        'Cama King Size com cabeceira artesanal de madeira nobre',
-        'Banheiro integrado com chuveiro solar e pedras do cerrado',
-      ],
-      'sustainabilityHighlights': [
-        'Energia solar e ventilação cruzada bioclimática',
-        'Madeiras certificadas e mão de obra de cooperativas locais',
-        'Reúso inteligente de água para áreas verdes',
-      ],
-      'recommendedCreditLine': 'Pronaf Ecoturismo & Reforma Verde (3,5% a.a.)',
-      'generatedImageUrl':
-          'https://image.pollinations.ai/prompt/$fallbackPrompt?width=1024&height=640&model=flux&seed=2026&nologo=true',
-      'rawAiResponse': '',
-    };
+  /// Endereço de uma foto, vídeo ou imagem gerada guardada na API
+  static String mediaUrl(String id) => '$baseUrl/api/media/$id';
+
+  /// Envia uma foto ou vídeo da propriedade. Retorna { id, kind, mimeType, size, url }.
+  static Future<Map<String, dynamic>> uploadMedia(Uint8List bytes, String mimeType) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/media'),
+          headers: {'Content-Type': mimeType},
+          body: bytes,
+        )
+        .timeout(const Duration(minutes: 3));
+    if (response.statusCode == 201) return jsonDecode(response.body);
+    throw ApiException(_errorMessage(response, 'Não foi possível enviar o arquivo.'));
   }
+
+  /// Cria o produto em formatação com o perfil do negócio e as mídias
+  static Future<Map<String, dynamic>> createTourismProduct({
+    required Map<String, dynamic> profile,
+    required List<Map<String, dynamic>> media,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/products'),
+          headers: _jsonHeaders,
+          body: jsonEncode({'profile': profile, 'media': media}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode == 201) return jsonDecode(response.body);
+    throw ApiException(_errorMessage(response, 'Não foi possível salvar o produto.'));
+  }
+
+  /// A IA analisa fotos e vídeos e propõe ideias de produto
+  static Future<Map<String, dynamic>> analyzeTourismProduct(String productId) async {
+    final response = await http
+        .post(Uri.parse('$baseUrl/api/products/$productId/analyze'), headers: _jsonHeaders)
+        .timeout(const Duration(minutes: 4));
+    if (response.statusCode == 200) return jsonDecode(response.body);
+    throw ApiException(_errorMessage(response, 'A IA não conseguiu analisar agora.'));
+  }
+
+  /// A IA mostra como ficaria cada espaço e o que investir
+  static Future<Map<String, dynamic>> visualizeTourismProduct(String productId, String conceptId) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/products/$productId/visualize'),
+          headers: _jsonHeaders,
+          body: jsonEncode({'conceptId': conceptId}),
+        )
+        .timeout(const Duration(minutes: 4));
+    if (response.statusCode == 200) return jsonDecode(response.body);
+    throw ApiException(_errorMessage(response, 'A IA não conseguiu montar a visualização.'));
+  }
+
+  static String _errorMessage(http.Response response, String fallback) {
+    try {
+      final data = jsonDecode(response.body);
+      if (data is Map && data['error'] is String) return data['error'];
+    } catch (_) {}
+    if (response.statusCode == 413) return 'Arquivo muito grande. Grave um vídeo mais curto.';
+    return fallback;
+  }
+}
+
+class ApiException implements Exception {
+  final String message;
+  ApiException(this.message);
+  @override
+  String toString() => message;
 }

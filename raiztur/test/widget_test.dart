@@ -1,65 +1,89 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:verdex/main.dart';
+import 'package:verdex/screens/tourism_product_builder_screen.dart';
 
 void main() {
-  testWidgets('App loads both Credit and Tutorial tabs properly', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
+  Future<void> pumpScreen(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-
-    await tester.pumpWidget(const HackaturApp());
+    await tester.pumpWidget(const MaterialApp(home: TourismProductBuilderScreen()));
     await tester.pumpAndSettle();
+  }
 
-    // Verify Title of Credit screen exists
-    expect(find.text('Crédito Turístico'), findsOneWidget);
-    expect(find.text('MELHORES OFERTAS'), findsOneWidget);
-
-    // Verify navigation bar destinations exist
-    expect(find.text('Crédito'), findsWidgets);
-    expect(find.text('Reforma IA'), findsWidgets);
-    expect(find.text('EduTur'), findsWidgets);
-
-    // Tap on 'Reforma IA' tab
-    await tester.tap(find.text('Reforma IA'));
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.tap(find.text(text));
     await tester.pumpAndSettle();
+  }
 
-    // Verify Questionnaire is displayed
-    expect(find.text('Reforma Inteligente com IA'), findsOneWidget);
+  // Produto real devolvido pela API (análise + visualização), sem imagem do depois
+  final product = (jsonDecode(File('test/fixtures_product.json').readAsStringSync()) as Map).cast<String, dynamic>();
 
-    // Iniciar chat dinâmico
-    final startButton = find.text('Começar Projeto');
-    expect(startButton, findsOneWidget);
-    await tester.tap(startButton);
-    await tester.pumpAndSettle();
+  for (final size in const [Size(360, 740), Size(1280, 800)]) {
+    testWidgets('Formatador: ideias e resultado renderizam (${size.width.toInt()}px)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    // Selecionar Quarto no chat
-    final quartoChoice = find.text('Quarto');
-    expect(quartoChoice, findsOneWidget);
-    await tester.tap(quartoChoice);
-    await tester.pumpAndSettle();
+      final analyzedOnly = Map<String, dynamic>.from(product)..['visualization'] = null;
+      await tester.pumpWidget(MaterialApp(home: TourismProductBuilderScreen(initialProduct: analyzedOnly)));
+      await tester.pumpAndSettle();
+      expect(find.text('Ideias de produto para você'), findsOneWidget);
+      final concepts = (product['analysis']['concepts'] as List);
+      await tester.scrollUntilVisible(find.text(concepts.last['title']), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Ver como ficaria'), findsWidgets);
 
-    // Selecionar Rústico no chat
-    final rusticoChoice = find.text('Rústico');
-    expect(rusticoChoice, findsOneWidget);
-    await tester.tap(rusticoChoice);
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(MaterialApp(home: TourismProductBuilderScreen(key: UniqueKey(), initialProduct: product)));
+      await tester.pumpAndSettle();
+      expect(find.text(product['title']), findsOneWidget);
+      expect(find.text('PARA COMEÇAR A VENDER'), findsOneWidget);
+      expect(find.textContaining('Simular crédito de R\$'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('O QUE INVESTIR'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text('Formatar outro produto'), 300, scrollable: find.byType(Scrollable).first);
+    });
+  }
 
-    // Confirmar Orçamento no chat
-    final confirmBudgetButton = find.textContaining('Confirmar: R\$');
-    expect(confirmBudgetButton, findsOneWidget);
-    await tester.tap(confirmBudgetButton);
-    await tester.pumpAndSettle();
+  for (final size in const [Size(360, 740), Size(1280, 800)]) {
+    testWidgets('Formatador: passo 1 libera o passo 2 (${size.width.toInt()}px)', (tester) async {
+      await pumpScreen(tester, size);
 
-    final advanceButton = find.text('Avançar para Filmar o Ambiente');
-    expect(advanceButton, findsOneWidget);
+      expect(find.text('Vamos formatar seu produto turístico'), findsOneWidget);
+      expect(find.text('PRODUTO IA • PASSO 1 DE 4'), findsOneWidget);
 
-    // Tap to advance to filming step
-    await tester.tap(advanceButton);
-    await tester.pump();
+      // Continuar fica desabilitado até responder tudo
+      FilledButton button() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar'));
+      expect(button().onPressed, isNull);
 
-    // Verify HUD camera scanner is active
-    expect(find.text('IA Scanner Ativo'), findsOneWidget);
-    expect(find.text('Concluir Filmagem e Gerar Projeto com IA'), findsOneWidget);
-  });
+      await tapText(tester, 'Queijo');
+      await tapText(tester, 'Ainda não');
+      await tapText(tester, 'Fins de semana');
+      await tapText(tester, 'Preciso de crédito');
+      expect(button().onPressed, isNotNull);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mostre sua propriedade'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Gravar vídeo'), 150, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Tirar foto'), findsOneWidget);
+      expect(find.text('Gravar vídeo'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Curral'), -150, scrollable: find.byType(Scrollable).first);
+
+      // Sem fotos ainda, a análise não pode começar
+      final analyze = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Analisar com IA'));
+      expect(analyze.onPressed, isNull);
+
+      // Trocar a área selecionada
+      await tapText(tester, 'Curral');
+
+      // Voltar ao passo 1 mantém as respostas
+      await tester.scrollUntilVisible(find.byIcon(Icons.arrow_back_rounded), -150, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      expect(button().onPressed, isNotNull);
+    });
+  }
 }

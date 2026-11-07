@@ -44,6 +44,11 @@ export class GeminiService {
     this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   }
 
+  /** Chave da API em uso (para outros serviços Gemini do RaizTur) */
+  get key(): string {
+    return this.apiKey;
+  }
+
   /**
    * Checa se a API do Google Gemini está online e autenticada
    */

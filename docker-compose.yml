@@ -49,9 +49,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+      GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-3.1-flash-image}
+      UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-80}
       RUN_SEED: ${RUN_SEED:-true}
       PORT: 3000
       NODE_ENV: production
+    volumes:
+      # Fotos e vídeos das propriedades e imagens geradas pela IA
+      - raiztur_uploads:/app/uploads
     networks:
       - traefik_public
       - raiztur_internal
@@ -94,6 +100,7 @@ services:
 
 volumes:
   raiztur_postgres_data:
+  raiztur_uploads:
 
 networks:
   # Rede overlay do Traefik (já existe na VPS)

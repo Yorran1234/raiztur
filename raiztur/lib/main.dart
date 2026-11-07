@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'screens/ai_renovation_planner_screen.dart';
+import 'screens/tourism_product_builder_screen.dart';
 import 'screens/credit_marketplace_screen.dart';
 import 'screens/property_management_screen.dart';
 import 'screens/tutorials_screen.dart';
@@ -57,7 +57,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   final List<Widget> _screens = const [
     CreditMarketplaceScreen(),
-    AiRenovationPlannerScreen(),
+    TourismProductBuilderScreen(),
     TutorialsScreen(),
     PropertyManagementScreen(),
   ];
@@ -88,7 +88,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               child: Row(
                 children: [
                   _buildNavItem(0, Icons.account_balance_wallet_outlined, 'Crédito'),
-                  _buildNavItem(1, Icons.auto_awesome_rounded, 'Reforma IA'),
+                  _buildNavItem(1, Icons.auto_awesome_rounded, 'Produto IA'),
                   _buildNavItem(2, Icons.play_circle_outline_rounded, 'EduTur'),
                   _buildNavItem(3, Icons.home_outlined, 'Pousada'),
                 ],
@@ -312,9 +312,9 @@ class _MyPropertyOverviewScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: _PropertyQuickTile(
-                              icon: Icons.view_in_ar_rounded,
-                              title: 'Reforma IA',
-                              tag: '3D Scan',
+                              icon: Icons.auto_awesome_rounded,
+                              title: 'Produto IA',
+                              tag: 'Fotos + IA',
                               onTap: () {
                                 context.findAncestorStateOfType<_MainNavigationShellState>()?.switchTab(1);
                               },

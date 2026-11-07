@@ -24,6 +24,7 @@ model User {
   properties   Property[]
   simulations  CreditSimulation[]
   renovations  RenovationPlan[]
+  tourismProducts TourismProduct[]
 
   @@map("users")
 }
@@ -172,3 +173,38 @@ model TutorialVideo {
   @@map("tutorial_videos")
 }
 
+
+// -------------------------------------------------------------
+// Formatador de Produto Turístico (IA)
+// -------------------------------------------------------------
+
+// Fotos e vídeos enviados pelo produtor e imagens geradas pela IA
+model MediaAsset {
+  id        String   @id @default(uuid())
+  kind      String   // "photo", "video", "generated"
+  mimeType  String
+  fileName  String   // nome do arquivo no diretório de uploads
+  size      Int
+  createdAt DateTime @default(now())
+
+  @@map("media_assets")
+}
+
+// Produto turístico em formatação
+model TourismProduct {
+  id               String   @id @default(uuid())
+  userId           String?
+  title            String?
+  status           String   @default("draft") // "draft", "analyzed", "visualized"
+  profile          Json?    // respostas do passo "Seu negócio"
+  media            Json?    // [{ mediaId, area, kind }]
+  analysis         Json?    // espaços, produção associada, maturidade e conceitos
+  chosenConceptId  String?
+  visualization    Json?    // antes/depois e infraestrutura por espaço
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("tourism_products")
+}

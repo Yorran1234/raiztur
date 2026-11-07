@@ -9,14 +9,17 @@ import 'credit_dossier_dialog.dart';
 class SimulationBottomSheet extends StatefulWidget {
   final CreditOffer offer;
 
-  const SimulationBottomSheet({super.key, required this.offer});
+  /// Valor inicial do slider (ex.: investimento calculado pelo Formatador IA)
+  final double? initialAmount;
 
-  static void show(BuildContext context, CreditOffer offer) {
+  const SimulationBottomSheet({super.key, required this.offer, this.initialAmount});
+
+  static void show(BuildContext context, CreditOffer offer, {double? initialAmount}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SimulationBottomSheet(offer: offer),
+      builder: (_) => SimulationBottomSheet(offer: offer, initialAmount: initialAmount),
     );
   }
 
@@ -25,7 +28,7 @@ class SimulationBottomSheet extends StatefulWidget {
 }
 
 class _SimulationBottomSheetState extends State<SimulationBottomSheet> {
-  double _requestedAmount = 120000;
+  late double _requestedAmount = ((widget.initialAmount ?? 120000) / 5000).round().clamp(1, 60) * 5000.0;
   int _installments = 60;
   bool _gracePeriodEnabled = true;
   bool _isSubmitting = false;

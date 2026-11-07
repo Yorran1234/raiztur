@@ -19,3 +19,6 @@ build/
 *.DS_Store
 Thumbs.db
 
+
+# Uploads locais do formatador
+server/uploads/

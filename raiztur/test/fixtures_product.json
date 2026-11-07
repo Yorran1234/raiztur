@@ -1,0 +1,183 @@
+{
+  "id": "6ba29e89-512a-4633-b648-ce79d79b3a04",
+  "userId": null,
+  "title": "Refúgio do Queijo e Doce: Pernoite Sensorial",
+  "status": "visualized",
+  "profile": {
+    "cidade": "Pirenópolis - GO",
+    "produz": [
+      "Queijo",
+      "Doce caseiro"
+    ],
+    "investimento": "R$ 10 a 50 mil",
+    "tempoDisponivel": "Fins de semana",
+    "recebeVisitantes": "Às vezes, conhecidos"
+  },
+  "media": [
+    {
+      "area": "Quarto",
+      "mediaId": "d665067b-b657-4a59-9cfc-c3e35162dc06"
+    }
+  ],
+  "analysis": {
+    "spaces": [
+      {
+        "id": "s1",
+        "name": "Suíte Raiz de Charme",
+        "type": "quarto",
+        "mediaIds": [
+          "d665067b-b657-4a59-9cfc-c3e35162dc06"
+        ],
+        "condition": "Excelente, com acabamento refinado, iluminação quente e integração com a natureza através de uma porta ampla.",
+        "potential": "Hospedagem premium focada em casais que buscam silêncio e conexão com o campo."
+      }
+    ],
+    "concepts": [
+      {
+        "id": "c1",
+        "pitch": "Uma noite de descanso profundo em uma suíte de charme, acordando com o cheiro do café e o sabor do queijo fresco da roça. O equilíbrio perfeito entre o luxo da simplicidade e a tradição goiana.",
+        "title": "Refúgio do Queijo e Doce: Pernoite Sensorial",
+        "segment": "Turismo Rural",
+        "audience": "Casais de Goiânia ou Brasília em busca de refúgio romântico e exclusivo.",
+        "groupMax": 2,
+        "groupMin": 2,
+        "spaceIds": [
+          "s1"
+        ],
+        "ticketMax": 750,
+        "ticketMin": 450,
+        "wowMoments": [
+          "Abrir a porta da suíte e dar de cara com o jardim do cerrado ao amanhecer",
+          "Encontrar um kit de doces caseiros e queijo curado como recepção no quarto"
+        ],
+        "durationHours": 20,
+        "associatedProduction": [
+          "Queijo Artesanal de Piri",
+          "Doce de Tacho Caseiro"
+        ]
+      },
+      {
+        "id": "c2",
+        "pitch": "Uma tarde exclusiva para saborear a produção da fazenda enquanto aprecia a vista da propriedade. Aprenda sobre a cura dos queijos e a tradição dos doces de tacho em um ambiente acolhedor.",
+        "title": "Degustação na Varanda do Cerrado",
+        "segment": "Turismo Gastronômico",
+        "audience": "Pequenos grupos de amigos ou turistas que já estão em Pirenópolis e buscam uma experiência autêntica de tarde.",
+        "groupMax": 8,
+        "groupMin": 4,
+        "spaceIds": [
+          "s1"
+        ],
+        "ticketMax": 220,
+        "ticketMin": 120,
+        "wowMoments": [
+          "Harmonização guiada de queijos locais com doces caseiros",
+          "Momento para fotos na suíte decorada, que serve de cenário para a história da família"
+        ],
+        "durationHours": 3,
+        "associatedProduction": [
+          "Queijo Artesanal de Piri",
+          "Doce de Tacho Caseiro"
+        ]
+      }
+    ],
+    "maturity": {
+      "gaps": [
+        "Precisa de um canal de reservas online",
+        "Falta sinalização turística interna",
+        "Definir horários de visitação para quem não está hospedado",
+        "Criar embalagens para os produtos que combinem com a estética do quarto"
+      ],
+      "level": "em_estruturacao",
+      "summary": "A estrutura de hospedagem parece pronta e de excelente bom gosto, mas falta abrir para o público geral e organizar a venda da produção de queijos e doces.",
+      "strengths": [
+        "Suíte de alto padrão com decoração autêntica",
+        "Localização privilegiada em Pirenópolis",
+        "Produção própria de queijo e doces (identidade local)",
+        "Estética 'rústico chique' muito valorizada por turistas"
+      ]
+    },
+    "propertySummary": "Uma propriedade que une o charme rústico de Pirenópolis com o conforto de uma hospedagem de alto padrão, cercada pela natureza do Cerrado. O destaque fica para a suíte impecável que mistura materiais locais como palha e madeira com um design acolhedor.",
+    "associatedProduction": [
+      {
+        "name": "Queijo Artesanal de Piri",
+        "type": "agroindustria",
+        "howToUse": "Servido no café da manhã na suíte ou em uma tábua de degustação ao pôr do sol."
+      },
+      {
+        "name": "Doce de Tacho Caseiro",
+        "type": "gastronomia",
+        "howToUse": "Oferecido como mimo de boas-vindas (welcome gift) em potes pequenos decorados com palha."
+      }
+    ]
+  },
+  "chosenConceptId": "c1",
+  "visualization": {
+    "notes": "Os valores apresentados são estimativas baseadas no mercado regional e devem ser confirmados com fornecedores locais de Pirenópolis ou região.",
+    "spaces": [
+      {
+        "name": "Suíte Raiz de Charme",
+        "items": [
+          {
+            "qty": 2,
+            "why": "Garante o toque de luxo e conforto prometido no descanso profundo.",
+            "name": "Enxoval de cama e banho 300 fios (2 jogos para troca)",
+            "unit": "kit",
+            "costMax": 1000,
+            "costMin": 600,
+            "priority": "essencial"
+          },
+          {
+            "qty": 1,
+            "why": "Cria o momento 'uau' da recepção com o queijo e o doce de forma profissional.",
+            "name": "Bandeja de madeira rústica e cerâmica local para mimos",
+            "unit": "kit",
+            "costMax": 350,
+            "costMin": 150,
+            "priority": "essencial"
+          },
+          {
+            "qty": 1,
+            "why": "Reforça a identidade goiana e oferece um lugar de contemplação da natureza.",
+            "name": "Rede de descanso em algodão cru com varanda de renda",
+            "unit": "un",
+            "costMax": 350,
+            "costMin": 180,
+            "priority": "essencial"
+          },
+          {
+            "qty": 1,
+            "why": "Ativa o sentido do olfato logo na chegada, criando memória afetiva.",
+            "name": "Difusor de aromas com essência de Capim-Limão ou Alecrim do Cerrado",
+            "unit": "un",
+            "costMax": 150,
+            "costMin": 80,
+            "priority": "essencial"
+          },
+          {
+            "qty": 10,
+            "why": "Cria um clima romântico e acolhedor para o casal aproveitar a noite fora do quarto.",
+            "name": "Varal de luzes (gambiarra) para o deck externo",
+            "unit": "m",
+            "costMax": 250,
+            "costMin": 120,
+            "priority": "depois"
+          }
+        ],
+        "spaceId": "s1",
+        "beforeKind": "photo",
+        "subtotalMax": 2100,
+        "subtotalMin": 1130,
+        "afterMediaId": null,
+        "beforeMediaId": "d665067b-b657-4a59-9cfc-c3e35162dc06",
+        "afterDescription": "A suíte se torna um refúgio de puro aconchego com enxoval de algodão premium e detalhes em artesanato local. O ambiente exala o perfume do cerrado e convida ao descanso com uma rede estratégica voltada para a mata."
+      }
+    ],
+    "totalMax": 2100,
+    "totalMin": 1130,
+    "conceptId": "c1",
+    "essentialMax": 1850,
+    "essentialMin": 1010
+  },
+  "createdAt": "2026-11-07T16:37:00.441Z",
+  "updatedAt": "2026-11-07T16:37:20.009Z"
+}
