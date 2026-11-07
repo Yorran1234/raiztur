@@ -112,19 +112,20 @@ class CreditCardItem extends StatelessWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  isBB
-                                      ? 'BB'
-                                      : (isSicredi
-                                          ? 'SICREDI'
-                                          : (isCaixa ? 'CAIXA' : (isSantander ? 'SANTANDER' : 'BANCO'))),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: cardTextColor,
-                                    letterSpacing: -0.3,
+                                Flexible(
+                                  child: _BankLogo(
+                                    assetPath: isBB
+                                        ? 'assets/banks/banco_do_brasil.png'
+                                        : (isSicredi
+                                            ? 'assets/banks/sicredi.png'
+                                            : (isCaixa
+                                                ? 'assets/banks/caixa.png'
+                                                : (isSantander ? 'assets/banks/santander.png' : null))),
+                                    fallbackText: offer.bankName.toUpperCase(),
+                                    textColor: cardTextColor,
                                   ),
                                 ),
+                                const SizedBox(width: 4),
                                 Icon(
                                   Icons.wifi_rounded,
                                   size: 11,
@@ -343,6 +344,49 @@ class CreditCardItem extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Logo oficial do banco no mini cartão; usa o nome em texto quando
+/// não há logo para o banco (ex.: Banco do Nordeste).
+class _BankLogo extends StatelessWidget {
+  final String? assetPath;
+  final String fallbackText;
+  final Color textColor;
+
+  const _BankLogo({
+    required this.assetPath,
+    required this.fallbackText,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      fallbackText,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 9,
+        fontWeight: FontWeight.w900,
+        color: textColor,
+        letterSpacing: -0.3,
+      ),
+    );
+
+    if (assetPath == null) return text;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: Image.asset(
+        assetPath!,
+        height: 16,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: fallbackText,
+        errorBuilder: (context, error, stackTrace) => text,
+      ),
     );
   }
 }

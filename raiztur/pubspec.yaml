@@ -60,6 +60,7 @@ flutter:
 
   assets:
     - assets/
+    - assets/banks/
     - assets/logo_raiztur.jpeg
     - assets/logo raiztur.jpeg
     - assets/reforma_room.jpeg
