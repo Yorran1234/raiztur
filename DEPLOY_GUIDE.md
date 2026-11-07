@@ -1,65 +1,81 @@
-# 🚀 Guia de Deploy RaizTur: Traefik + Docker + Portainer + Hostinger VPS + PostgreSQL + Prisma
+# 🚀 Deploy RaizTur no Portainer (Traefik + PostgreSQL + API + PWA)
 
-Este guia descreve como colocar em produção a stack completa do **RaizTur** usando **Traefik v3** com SSL automático (Let's Encrypt).
+- App (PWA): **https://app.raiztur.com**
+- API: **https://api.raiztur.com**
 
----
-
-## 🏗️ Como o Traefik atua na Arquitetura
+Tudo roda numa única stack: Traefik (SSL automático), PostgreSQL 16, API Node/Prisma e o PWA Flutter.
 
 ```text
-                  Internet (Portas 80 e 443)
-                             │
-                             ▼
-     ┌──────────────────────────────────────────────────┐
-     │              Traefik v3 (Reverse Proxy)          │
-     │  - Gerencia SSL automático (Let's Encrypt)       │
-     │  - Redireciona HTTP ➔ HTTPS                      │
-     │  - Lê as labels dos containers Docker            │
-     └───────────────┬──────────────────┬───────────────┘
-                     │                  │
-        Host: app.seudominio.com.br     Host: api.seudominio.com.br
-                     │                  │
-                     ▼                  ▼
-             [ Container PWA ]    [ Container API ]
-             (Flutter Web PWA)    (Node.js + Prisma)
-                                        │
-                                        ▼
-                               [ Container Postgres ]
-                               (Banco PostgreSQL 16)
+            Internet (80 / 443)
+                    │
+                    ▼
+        ┌──────────────────────┐
+        │  Traefik v3 (SSL)    │
+        └─────┬──────────┬─────┘
+ app.raiztur.com     api.raiztur.com
+              │          │
+              ▼          ▼
+          [ pwa ]     [ api ] ──► [ postgres ]  (rede interna, sem porta pública)
 ```
 
 ---
 
-## 🛠️ Passo a Passo no Portainer da Hostinger
+## 1. DNS
 
-### 1. Apontar o seu Domínio (DNS)
-No painel onde você comprou o domínio (Hostinger, Cloudflare, Registro.br):
-- Crie um apontamento **Tipo A**: `app.seudominio.com.br` ➔ IP da sua VPS Hostinger.
-- Crie um apontamento **Tipo A**: `api.seudominio.com.br` ➔ IP da sua VPS Hostinger.
+No painel do domínio `raiztur.com`, crie dois registros **Tipo A** apontando para o IP da VPS:
 
-### 2. Criar a Stack no Portainer
-1. No Portainer, vá em **Stacks** ➔ clique em **+ Add stack**.
-2. Dê o nome de `raiztur`.
-3. Cole o conteúdo de [docker-compose.yml](file:///c:/Users/user/OneDrive/Área de Trabalho/hackatur/docker-compose.yml).
-4. Na seção **Environment variables**, adicione:
-   - `APP_DOMAIN`: `app.seudominio.com.br`
-   - `API_DOMAIN`: `api.seudominio.com.br`
-   - `ACME_EMAIL`: seu e-mail (para emissão e renovação automática do certificado SSL)
-   - `POSTGRES_DB`: `raiztur_db`
-   - `POSTGRES_USER`: `raiztur_user`
-   - `POSTGRES_PASSWORD`: defina uma senha forte
+| Nome  | Tipo | Valor       |
+|-------|------|-------------|
+| `app` | A    | IP da VPS   |
+| `api` | A    | IP da VPS   |
 
-### 3. Deploy
-Clique em **Deploy the stack**. O Traefik irá:
-1. Detectar os dois subdomínios automaticamente via Docker socket.
-2. Solicitar o certificado SSL grátis para o Let's Encrypt.
-3. Forçar todo tráfego HTTP da porta 80 para HTTPS (443).
-4. Entregar o PWA e a API prontos e seguros para a internet!
+Se usar Cloudflare, deixe a nuvem **cinza (DNS only)** até o certificado ser emitido.
 
-### 4. Popular o Banco de Dados (Seed)
-1. Vá em **Containers** ➔ selecione `raiztur_api`.
-2. Clique na aba **Console** ➔ Conecte em `/bin/sh`.
-3. Rode:
-   ```bash
-   npm run prisma:seed
-   ```
+## 2. Criar a stack no Portainer
+
+A stack **compila as imagens** (`build:`), então ela precisa ser criada a partir do **repositório Git** — colar o YAML no Web editor não funciona porque o Portainer não teria o código.
+
+1. **Stacks** ➔ **+ Add stack** ➔ nome `raiztur`.
+2. Build method: **Repository**.
+   - Repository URL: `https://github.com/Yorran1234/raiztur`
+   - Repository reference: `refs/heads/main`
+   - Compose path: `docker-compose.yml`
+   - Repositório privado? Ative **Authentication** e use um token do GitHub.
+3. **Environment variables** (veja `.env.example`):
+
+   | Variável            | Valor                                   |
+   |---------------------|-----------------------------------------|
+   | `APP_DOMAIN`        | `app.raiztur.com`                       |
+   | `API_DOMAIN`        | `api.raiztur.com`                       |
+   | `ACME_EMAIL`        | seu e-mail (aviso do Let's Encrypt)     |
+   | `POSTGRES_PASSWORD` | senha forte **(obrigatória)**           |
+   | `JWT_SECRET`        | chave longa e aleatória **(obrigatória)** |
+   | `GEMINI_API_KEY`    | chave da API do Gemini                  |
+   | `RUN_SEED`          | `true` (dados de demonstração)          |
+
+   `POSTGRES_DB` e `POSTGRES_USER` são opcionais (padrão `raiztur_db` / `raiztur_user`).
+4. **Deploy the stack**. O primeiro build do PWA (Flutter) leva alguns minutos.
+
+## 3. O que acontece na subida
+
+- O PostgreSQL sobe e fica saudável; o volume `postgres_data` guarda os dados.
+- A API roda `prisma migrate deploy` (cria as tabelas), depois o seed se `RUN_SEED=true`, e inicia na porta 3000.
+- O PWA é compilado com `API_URL=https://api.raiztur.com` embutido.
+- O Traefik emite os certificados SSL e redireciona HTTP ➔ HTTPS.
+
+O seed usa `upsert`: pode rodar a cada subida, mas ele **restaura** as ofertas, vídeos e o usuário demo (`contato@pousadarecantoverde.com.br` / `raiztur123`). Depois da primeira subida, troque `RUN_SEED` para `false` se quiser preservar alterações.
+
+## 4. Conferir
+
+- `https://api.raiztur.com/health` ➔ `{"status":"ok", ...}`
+- `https://app.raiztur.com` ➔ abre o app
+
+Problemas: **Containers** ➔ `raiztur_api` / `raiztur_traefik` ➔ **Logs**.
+
+## 5. Atualizar
+
+Depois de dar push no GitHub: **Stacks** ➔ `raiztur` ➔ **Pull and redeploy** (marque **Re-pull image and redeploy**).
+
+> ⚠️ A senha do Postgres é gravada no volume na **primeira** subida. Trocar `POSTGRES_PASSWORD` depois não altera a senha do banco existente.
+
+> ⚠️ As portas 80 e 443 precisam estar livres na VPS. Se já existir outro Traefik/Nginx Proxy Manager rodando, remova o serviço `traefik` desta stack e conecte `api` e `pwa` à rede do proxy existente.

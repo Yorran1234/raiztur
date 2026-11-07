@@ -8,13 +8,15 @@ RUN apk add --no-cache openssl
 COPY package*.json ./
 COPY prisma ./prisma/
 
-RUN npm install
+RUN npm ci
 
 COPY tsconfig.json ./
 COPY src ./src
 
 RUN npx prisma generate
 RUN npm run build
+# Compila o seed para JS, para rodar em produção sem o tsx
+RUN npx tsc prisma/seed.ts --outDir dist-seed --module commonjs --target es2022 --esModuleInterop --skipLibCheck
 
 # Stage de Produção
 FROM node:20-alpine AS runner
@@ -29,13 +31,13 @@ ENV PORT=3000
 COPY package*.json ./
 COPY prisma ./prisma/
 
-RUN npm install --only=production
+RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/dist-seed ./dist-seed
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
-
+# 1) aplica as migrações  2) popula o banco (RUN_SEED=true)  3) inicia a API
+CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$RUN_SEED\" = \"true\" ]; then node dist-seed/seed.js; fi && npm start"]

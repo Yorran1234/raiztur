@@ -5,11 +5,11 @@ import '../models/credit_offer.dart';
 import '../models/tutorial_video.dart';
 
 class ApiService {
-  // Altere para a URL do seu domínio na VPS (ex: 'https://api.seudominio.com.br')
-  // Para desenvolvimento local: 'http://localhost:3000'
+  // Produção: https://api.raiztur.com (o Docker passa via --dart-define=API_URL)
+  // Para desenvolvimento local: flutter run --dart-define=API_URL=http://localhost:3000
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://localhost:3000',
+    defaultValue: 'https://api.raiztur.com',
   );
 
   // Armazena o token JWT da sessão atual em memória
