@@ -7,13 +7,13 @@ O Portainer da VPS implanta stacks em **modo Swarm**, que **não compila imagens
 
 1. A cada push na `main`, o **GitHub Actions** compila a API e o PWA e publica as imagens no **GitHub Container Registry** (`ghcr.io/yorran1234/raiztur-api` e `ghcr.io/yorran1234/raiztur-pwa`).
 2. A stack no Portainer só **baixa** essas imagens e sobe PostgreSQL + API + PWA.
-3. O **Traefik que já roda na VPS** (rede `web`, certresolver `letsencrypt`) publica os domínios com SSL.
+3. O **Traefik que já roda na VPS** (certresolver `letsencrypt`) publica os domínios com SSL. Como a rede `web` dele é local e o Swarm só usa redes overlay, a stack cria a rede **`raiztur_public`** (overlay, attachable) e o container do Traefik é conectado a ela.
 
 ```text
  git push ──► GitHub Actions ──► ghcr.io (imagens)
                                      │
                                      ▼ Portainer baixa
-        Traefik existente (rede "web")
+        Traefik existente (+ rede "raiztur_public")
              │                  │
     app.raiztur.com      api.raiztur.com
              ▼                  ▼
@@ -63,6 +63,26 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
 **Deploy the stack.**
+
+## 4.1 Conectar o Traefik à rede da stack (uma vez)
+
+O deploy cria a rede `raiztur_public`. O Traefik precisa entrar nela para enxergar a API e o PWA:
+
+1. Portainer ➔ **Containers** ➔ clique no container do **Traefik**.
+2. Role até **Connected networks** ➔ escolha **`raiztur_public`** ➔ **Join network**.
+
+> ⚠️ Se o container do Traefik for recriado, ele perde essa conexão. Para deixar permanente, adicione no compose do Traefik:
+>
+> ```yaml
+> services:
+>   traefik:
+>     networks:
+>       - web
+>       - raiztur_public
+> networks:
+>   raiztur_public:
+>     external: true
+> ```
 
 ## 5. O que acontece na subida
 
