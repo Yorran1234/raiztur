@@ -34,7 +34,7 @@ class HackaturApp extends StatelessWidget {
           secondary: RaizTurTheme.amberGold,
           surface: Colors.white,
         ),
-        fontFamily: 'Roboto',
+        fontFamily: 'Segoe UI',
       ),
       home: const MainNavigationShell(),
     );
@@ -82,17 +82,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 84,
+            height: 72,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
                   _buildNavItem(0, Icons.account_balance_wallet_outlined, 'Crédito'),
-                  const SizedBox(width: 5),
-                  _buildNavItem(1, Icons.auto_awesome_outlined, 'Reforma IA'),
-                  const SizedBox(width: 5),
+                  _buildNavItem(1, Icons.auto_awesome_rounded, 'Reforma IA'),
                   _buildNavItem(2, Icons.play_circle_outline_rounded, 'EduTur'),
-                  const SizedBox(width: 5),
                   _buildNavItem(3, Icons.home_outlined, 'Pousada'),
                 ],
               ),
@@ -105,54 +102,34 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   Widget _buildNavItem(int index, IconData icon, String label) {
     final isSelected = _currentIndex == index;
+    final color = isSelected ? RaizTurTheme.forestGreen : const Color(0xFF7D8C83);
+
     return Expanded(
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => setState(() => _currentIndex = index),
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            height: 62,
-            decoration: BoxDecoration(
-              color: isSelected ? RaizTurTheme.mintLight : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              border: isSelected
-                  ? Border.all(
-                      color: RaizTurTheme.forestGreen.withValues(alpha: 0.18),
-                      width: 1,
-                    )
-                  : null,
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: RaizTurTheme.forestGreen.withValues(alpha: 0.10),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 22,
-                  color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 25,
+                color: color,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                  letterSpacing: -0.2,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                    color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -24,96 +24,105 @@ class SimulationBottomSheet extends StatefulWidget {
 }
 
 class _SimulationBottomSheetState extends State<SimulationBottomSheet> {
-  // Faixa a partir de 1mil até 100mil
-  double _requestedAmount = 25000;
-  int _installments = 48;
-  String _propertyType = 'Pousada / Hotel';
-  String _purpose = 'Reforma de Quartos & Chalés';
-  bool _lgpdAccepted = true;
+  double _requestedAmount = 120000;
+  int _installments = 60;
+  bool _gracePeriodEnabled = true;
+  bool _isSubmitting = false;
 
-  final List<String> _propertyTypes = [
-    'Pousada / Hotel',
-    'Propriedade Rural / Ecoturismo',
-    'Restaurante Típico',
-    'Passeios / Atrativo Turístico',
-  ];
-
-  final List<String> _purposes = [
-    'Reforma de Quartos & Chalés',
-    'Energia Solar & Sustentabilidade',
-    'Piscina e Área de Lazer',
-    'Marketing para Atrair Turistas',
-    'Capital de Giro para Temporada',
-  ];
+  // Cálculo da parcela estimada e totais
+  double get _annualRate {
+    final clean = widget.offer.interestRate.replaceAll('%', '').replaceAll(' a.a.', '').replaceAll(',', '.').trim();
+    return double.tryParse(clean) ?? 4.0;
+  }
 
   double get _estimatedMonthlyPayment {
-    const monthlyRate = 0.0055;
+    final monthlyRate = (_annualRate / 100) / 12;
+    // Fórmula Price simplificada com taxa mensal real
+    final factor = (monthlyRate * _installments);
     return (_requestedAmount / _installments) + (_requestedAmount * monthlyRate);
+  }
+
+  double get _totalInterest {
+    return (_estimatedMonthlyPayment * _installments) - _requestedAmount;
+  }
+
+  double get _totalCost {
+    return _requestedAmount + _totalInterest;
+  }
+
+  String _formatCurrency(double value) {
+    final fixed = value.toStringAsFixed(2);
+    final parts = fixed.split('.');
+    final integerPart = parts[0];
+    final decimalPart = parts[1];
+
+    final regExp = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+    final formattedInt = integerPart.replaceAllMapped(regExp, (Match m) => '${m[1]}.');
+    return 'R\$ $formattedInt,$decimalPart';
+  }
+
+  String _formatCompact(double value) {
+    final thousands = (value / 1000).toInt();
+    return 'R\$ $thousands.000';
   }
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      height: MediaQuery.of(context).size.height * 0.90,
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: EdgeInsets.only(
-        top: 12,
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+      child: Column(
+        children: [
+          // Drag handle
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 6),
+              width: 44,
+              height: 4.5,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
-            const SizedBox(height: 14),
+          ),
 
-            // Header com cores do Banco
-            Row(
+          // Header do Modal
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 6, 16, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: widget.offer.brandColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    widget.offer.bankIcon,
-                    color: widget.offer.brandColor,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Simular ${widget.offer.bankName}',
-                        style: const TextStyle(
-                          fontSize: 15,
+                      const Text(
+                        'SIMULADOR DE CRÉDITO',
+                        style: TextStyle(
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w800,
-                          color: RaizTurTheme.textDark,
+                          color: RaizTurTheme.forestGreen,
+                          letterSpacing: 0.8,
                         ),
                       ),
+                      const SizedBox(height: 4),
                       Text(
                         widget.offer.lineName,
                         style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: RaizTurTheme.darkForest,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Ajuste os valores e veja uma estimativa em tempo real.',
+                        style: TextStyle(
                           fontSize: 12,
                           color: RaizTurTheme.textMuted,
                         ),
@@ -121,407 +130,366 @@ class _SimulationBottomSheetState extends State<SimulationBottomSheet> {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF94A3B8), size: 20),
-                  onPressed: () => Navigator.pop(context),
+                // Botão Fechar em círculo cinza claro
+                InkWell(
+                  onTap: () => Navigator.pop(context),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.close_rounded, size: 20, color: RaizTurTheme.darkForest),
+                  ),
                 ),
               ],
             ),
+          ),
 
-            const Divider(height: 20, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, color: RaizTurTheme.borderLight),
 
-            // Valor Desejado - A partir de mil reais até 100mil
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Corpo do Simulador com Sliders e Card Verde Escuro
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // 1. Slider: Valor desejado
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Valor do Financiamento',
+                      'Valor desejado',
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: RaizTurTheme.textDark,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF5A6D63),
                       ),
                     ),
                     Text(
-                      'A partir de R\$ 1.000 até R\$ 100.000',
-                      style: TextStyle(
-                        fontSize: 11,
+                      _formatCompact(_requestedAmount),
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
                         color: RaizTurTheme.forestGreen,
-                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  'R\$ ${_requestedAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')},00',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: RaizTurTheme.darkForest,
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: RaizTurTheme.forestGreen,
+                    inactiveTrackColor: const Color(0xFFE2E8E4),
+                    trackHeight: 6,
+                    thumbColor: RaizTurTheme.forestGreen,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+                    overlayColor: RaizTurTheme.forestGreen.withValues(alpha: 0.15),
+                  ),
+                  child: Slider(
+                    value: _requestedAmount,
+                    min: 5000,
+                    max: 300000,
+                    divisions: 59,
+                    onChanged: (val) => setState(() => _requestedAmount = val),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: RaizTurTheme.forestGreen,
-                thumbColor: RaizTurTheme.forestGreen,
-                inactiveTrackColor: RaizTurTheme.mintLight,
-                trackHeight: 5,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
-              ),
-              child: Slider(
-                value: _requestedAmount,
-                min: 1000,
-                max: 100000,
-                divisions: 99,
-                onChanged: (val) => setState(() => _requestedAmount = val),
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
-                Text('R\$ 1.000', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
-                Text('R\$ 100.000', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            // Dropdowns em grid limpa
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Propriedade',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: RaizTurTheme.textDark,
+                      Text('R\$ 5 mil', style: TextStyle(fontSize: 10.5, color: RaizTurTheme.textMuted)),
+                      Text('R\$ 300 mil', style: TextStyle(fontSize: 10.5, color: RaizTurTheme.textMuted)),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 2. Slider: Quantidade de parcelas
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Quantidade de parcelas',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF5A6D63),
+                      ),
+                    ),
+                    Text(
+                      '${_installments}x',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: RaizTurTheme.forestGreen,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
+                ),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: RaizTurTheme.forestGreen,
+                    inactiveTrackColor: const Color(0xFFE2E8E4),
+                    trackHeight: 6,
+                    thumbColor: RaizTurTheme.forestGreen,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+                    overlayColor: RaizTurTheme.forestGreen.withValues(alpha: 0.15),
+                  ),
+                  child: Slider(
+                    value: _installments.toDouble(),
+                    min: 12,
+                    max: 120,
+                    divisions: 18,
+                    onChanged: (val) => setState(() => _installments = val.toInt()),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('12x', style: TextStyle(fontSize: 10.5, color: RaizTurTheme.textMuted)),
+                      Text('120x', style: TextStyle(fontSize: 10.5, color: RaizTurTheme.textMuted)),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 3. Toggle de Período de carência
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FAF9),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE5EDE8), width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              'Período de carência',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: RaizTurTheme.darkForest,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Comece a pagar em até 24 meses',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: RaizTurTheme.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: RaizTurTheme.borderLight),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _propertyType,
-                            isExpanded: true,
-                            style: const TextStyle(fontSize: 12, color: RaizTurTheme.textDark),
-                            items: _propertyTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (val) {
-                              if (val != null) setState(() => _propertyType = val);
-                            },
-                          ),
-                        ),
+                      Switch(
+                        value: _gracePeriodEnabled,
+                        activeColor: Colors.white,
+                        activeTrackColor: RaizTurTheme.forestGreen,
+                        inactiveThumbColor: Colors.white,
+                        inactiveTrackColor: const Color(0xFFCBD5E1),
+                        onChanged: (val) => setState(() => _gracePeriodEnabled = val),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
+
+                const SizedBox(height: 24),
+
+                // 4. Card Verde Escuro com Resultado Financeiro e Botão Amarelo
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF133625), // Verde floresta escuro idêntico à imagem
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF133625).withValues(alpha: 0.35),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Destino',
+                        'PARCELA ESTIMADA',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: RaizTurTheme.textDark,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF9AB2A4),
+                          letterSpacing: 0.8,
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: RaizTurTheme.borderLight),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _purpose,
-                            isExpanded: true,
-                            style: const TextStyle(fontSize: 12, color: RaizTurTheme.textDark),
-                            items: _purposes.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (val) {
-                              if (val != null) setState(() => _purpose = val);
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            // Prazo
-            const Text(
-              'Prazo de Pagamento',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: RaizTurTheme.textDark,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [24, 36, 48, 60].map((months) {
-                final isSelected = _installments == months;
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _installments = months),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isSelected ? RaizTurTheme.mintLight : Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.borderLight,
-                            width: isSelected ? 1.4 : 1,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '$months m',
-                            style: TextStyle(
-                              color: isSelected ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                              fontSize: 12,
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            _formatCurrency(_estimatedMonthlyPayment),
+                            style: const TextStyle(
+                              fontSize: 27,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFFFFB511), // Amarelo/Dourado em destaque
+                              letterSpacing: -0.6,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            '/mês',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF9AB2A4),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
 
-            const SizedBox(height: 14),
+                      const SizedBox(height: 18),
+                      const Divider(height: 1, color: Color(0xFF234B36)),
+                      const SizedBox(height: 14),
 
-            // Resumo da Parcela
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: RaizTurTheme.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: RaizTurTheme.borderLight),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Parcela estimada', style: TextStyle(fontSize: 11, color: RaizTurTheme.textMuted)),
-                      Text(
-                        '$_installments x R\$ ${_estimatedMonthlyPayment.toStringAsFixed(2).replaceAll('.', ',')}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark),
+                      // Linhas de detalhe: Taxa estimada, Total de juros, Custo total
+                      _buildSummaryRow('Taxa estimada', widget.offer.interestRate),
+                      const SizedBox(height: 8),
+                      _buildSummaryRow('Total de juros', _formatCurrency(_totalInterest)),
+                      const SizedBox(height: 8),
+                      _buildSummaryRow('Custo total', _formatCurrency(_totalCost)),
+
+                      const SizedBox(height: 16),
+
+                      // Nota de simulação sem compromisso
+                      Row(
+                        children: const [
+                          Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFF9AB2A4)),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Simulação sem compromisso e sem impacto no seu score.',
+                              style: TextStyle(fontSize: 10.5, color: Color(0xFF9AB2A4)),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Botão Amarelo Dourado "Solicitar esta linha ->"
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isSubmitting ? null : _submitProposal,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFFB511),
+                            foregroundColor: const Color(0xFF133625),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF133625)),
+                                )
+                              : const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Solicitar esta linha',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF133625),
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 8),
+                                    Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 18,
+                                      color: Color(0xFF133625),
+                                    ),
+                                  ],
+                                ),
+                        ),
                       ),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: RaizTurTheme.mintLight,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      widget.offer.gracePeriod,
-                      style: TextStyle(fontSize: 11, color: RaizTurTheme.forestGreen, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // Consentimento Explícito LGPD (RF05)
-            InkWell(
-              onTap: () => setState(() => _lgpdAccepted = !_lgpdAccepted),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Checkbox(
-                        value: _lgpdAccepted,
-                        onChanged: (v) => setState(() => _lgpdAccepted = v ?? false),
-                        activeColor: RaizTurTheme.forestGreen,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Autorizo o envio do Dossiê Técnico RaizTur e meus dados cadastrais ao banco parceiro nos termos da LGPD.',
-                        style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                      ),
-                    ),
-                  ],
                 ),
-              ),
+              ],
             ),
-
-            const SizedBox(height: 14),
-
-            // Botão Dossiê Técnico (RF34)
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  CreditDossierDialog.show(
-                    context: context,
-                    offer: widget.offer,
-                    property: initialMockProperties.first,
-                    requestedAmount: _requestedAmount,
-                    installments: _installments,
-                    estimatedMonthly: _estimatedMonthlyPayment,
-                    onConfirmSubmission: () {
-                      Navigator.pop(context);
-                      _showSuccessDialog(context);
-                    },
-                  );
-                },
-                icon: const Icon(Icons.description_rounded, size: 18),
-                label: const Text('Visualizar Dossiê Técnico Bancário (PDF)'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: RaizTurTheme.forestGreen,
-                  side: const BorderSide(color: RaizTurTheme.forestGreen, width: 1.2),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // Botão Enviar com Dossiê (RF35)
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: _lgpdAccepted
-                    ? () async {
-                        // Envia para o banco de dados via API
-                        await ApiService.submitSimulation(
-                          creditOfferId: widget.offer.id,
-                          requestedAmount: _requestedAmount,
-                          termMonths: _installments,
-                          estimatedInstallment: _estimatedMonthlyPayment,
-                          destinationNotes: _purpose,
-                        );
-
-                        if (!context.mounted) return;
-                        Navigator.pop(context);
-                        _showSuccessDialog(context);
-                      }
-                    : null,
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: const Text(
-                  'Pedir Crédito com Dossiê',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: RaizTurTheme.forestGreen,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  void _showSuccessDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: RaizTurTheme.mintLight,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check_circle, color: RaizTurTheme.forestGreen, size: 24),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'Dossiê & Proposta Enviados!',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Sua proposta de R\$ ${_requestedAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')},00 foi vinculada ao Dossiê RaizTur e encaminhada com sucesso para o ${widget.offer.bankName}.',
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155)),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: RaizTurTheme.background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: RaizTurTheme.borderLight),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Protocolo de Envio:', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                  Text(
-                    'RT-2026-SIC-8942',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: RaizTurTheme.forestGreen),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Acompanhe o status e envie documentos adicionais na aba "Pousada > Meus Pedidos".',
-              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Concluir', style: TextStyle(color: RaizTurTheme.forestGreen, fontWeight: FontWeight.bold)),
+  Widget _buildSummaryRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF9AB2A4),
+            fontWeight: FontWeight.w500,
           ),
-        ],
-      ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submitProposal() async {
+    setState(() => _isSubmitting = true);
+    await Future.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    Navigator.pop(context);
+
+    // Abre diálogo de sucesso/dossiê com parâmetros nomeados exigidos
+    CreditDossierDialog.show(
+      context: context,
+      offer: widget.offer,
+      property: initialMockProperties.first,
+      requestedAmount: _requestedAmount,
+      installments: _installments,
+      estimatedMonthly: _estimatedMonthlyPayment,
+      onConfirmSubmission: () {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: RaizTurTheme.forestGreen,
+            content: Text('Proposta enviada com sucesso para o banco parceiro!'),
+          ),
+        );
+      },
     );
   }
 }

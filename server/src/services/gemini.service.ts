@@ -24,8 +24,12 @@ export interface RenovationDiagnosisResult {
   projectedDailyRate: number;
   potentialIncreasePercent: number;
   keyImprovements: string[];
+  modifications?: string[];
+  insertions?: string[];
   sustainabilityHighlights: string[];
   recommendedCreditLine: string;
+  generatedImageUrl?: string;
+  visualPrompt?: string;
   rawAiResponse: string;
 }
 
@@ -168,8 +172,78 @@ Fale em português brasileiro com tom acolhedor, prático, motivador e direto ao
   }
 
   /**
-   * Gera o diagnóstico técnico e financeiro completo de reforma rural
+   * Constrói um prompt cinematográfico em inglês para renderização arquitetônica fotorrealista 8K via Flux
    */
+  buildArchitecturalVisualPrompt(environment: string, style: string, improvements?: string[]): string {
+    const envLower = (environment || '').toLowerCase();
+    let envDescription = 'luxury eco-lodge master bedroom suite';
+    if (envLower.includes('chalé') || envLower.includes('chale') || envLower.includes('cabana')) {
+      envDescription = 'luxury timber eco-chalet cabin with panoramic views';
+    } else if (envLower.includes('deck') || envLower.includes('lazer') || envLower.includes('varanda')) {
+      envDescription = 'panoramic outdoor wooden sunset deck lounge with hot tub and native vegetation';
+    } else if (envLower.includes('restaurante') || envLower.includes('refeit') || envLower.includes('cozinha')) {
+      envDescription = 'farm-to-table rustic luxury eco-restaurant and lounge with wooden beams and open terrace';
+    } else if (envLower.includes('banheiro') || envLower.includes('suite')) {
+      envDescription = 'luxury biophilic spa bathroom with natural slate stone, open rain shower and foliage view';
+    } else if (envLower.includes('quarto') || envLower.includes('fazenda')) {
+      envDescription = 'luxury farm-lodge bedroom suite with king size bed and nature view';
+    }
+
+    const styleLower = (style || '').toLowerCase();
+    let styleDescription = 'biophilic architecture, living plants, natural stone, sustainable timber, large glass openings';
+    if (styleLower.includes('rústico') || styleLower.includes('rustico')) {
+      styleDescription = 'refined rustic farmhouse style, authentic dark reclaimed wood, warm ambient lighting, artisanal craft';
+    } else if (styleLower.includes('moderno')) {
+      styleDescription = 'contemporary minimalist rural lodge, clean lines, floor-to-ceiling glass, black metal framing, warm oak';
+    } else if (styleLower.includes('charme')) {
+      styleDescription = 'boutique hotel charme aesthetic, elegant cozy textiles, soft 2700k golden ambient illumination, intimate luxury';
+    }
+
+    const improvementsDesc = improvements && improvements.length > 0
+      ? `, featuring ${improvements.slice(0, 3).join(', ')}`
+      : '';
+
+    return `authentic real interior photograph, realistic photography of the renovated ${envDescription}, ${styleDescription}${improvementsDesc}, natural warm ambient sunlight, tactile materials, real wood grain, shot on Sony A7R V with 35mm f/2.8 lens, crisp photorealism, architectural digest photography, genuine physical room, no 3d render, no cgi, no digital painting, no cartoon, raw photo`;
+  }
+
+  /**
+   * Gera o diagnóstico técnico e financeiro completo de reforma rural com render visual 3D
+   */
+  /**
+   * Faz upload anônimo temporário da foto para habilitar Image-to-Image (img2img)
+   * garantindo que a IA mantenha a geometria exata, paredes e janelas do quarto do cliente.
+   */
+  async uploadTempImage(base64Data: string, mimeType: string = 'image/jpeg'): Promise<string | null> {
+    try {
+      const buffer = Buffer.from(base64Data, 'base64');
+      const blob = new Blob([buffer], { type: mimeType });
+      const formData = new FormData();
+      formData.append('reqtype', 'fileupload');
+      formData.append('fileToUpload', blob, 'room.jpg');
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+      const res = await fetch('https://catbox.moe/user/api.php', {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const url = (await res.text()).trim();
+        if (url.startsWith('http')) {
+          console.log(`[GeminiService] Foto original hospedada para img2img: ${url}`);
+          return url;
+        }
+      }
+    } catch (e: any) {
+      console.warn(`[GeminiService] Falha no upload para img2img (usando prompt detalhado): ${e.message}`);
+    }
+    return null;
+  }
+
   async generateRenovationDiagnosis(params: {
     environment: string;
     style: string;
@@ -180,40 +254,81 @@ Fale em português brasileiro com tom acolhedor, prático, motivador e direto ao
     const { environment, style, budget, propertyDetails, imageBase64 } = params;
     const model = this.modelName;
 
-    const prompt = `Analise este espaço rural para um projeto de turismo e retrofit ecológico:
+    let cleanData: string | undefined;
+    let mimeType = 'image/jpeg';
+    if (imageBase64) {
+      cleanData = imageBase64;
+      if (imageBase64.includes(';base64,')) {
+        const split = imageBase64.split(';base64,');
+        const match = split[0].match(/:(.*?)$/);
+        if (match) mimeType = match[1];
+        cleanData = split[1];
+      }
+    }
+
+    // Inicia upload temporário da foto para habilitar Image-to-Image (manter o mesmo cenário e paredes)
+    const uploadPromise = cleanData ? this.uploadTempImage(cleanData, mimeType) : Promise.resolve(null);
+
+    const hasPhoto = Boolean(cleanData);
+    const prompt = `Você é um Arquiteto de Interiores especialista em Retrofit e Transformação Realista de Ambientes para Turismo Rural.
+O cliente quer ver MUDANÇAS REAIS E FOTORREALISTAS aplicadas sobre o ambiente dele:
+1. MANTENHA O MESMO CENÁRIO:
+   - A imagem final deve parecer uma FOTO REAL tirada com câmera fotográfica após a reforma concluída (NÃO pode parecer desenho 3D, CGI ou render de computador).
+   - O enquadramento, ângulo da câmera e posição exata das paredes, portas e janelas devem ser rigorosamente preservados.
+2. SEPARE AS MUDANÇAS EM DUAS CATEGORIAS EXATAS:
+   A) "modifications" (Modificações feitas no que já existe no espaço):
+      Ex: "Substituição do piso cerâmico por piso vinílico amadeirado térmico", "Pintura da parede em tom areia mineral", "Atualização da esquadria da janela existente para perfil preto fosco".
+   B) "insertions" (Inserções de coisas novas adicionadas ao cenário):
+      Ex: "Inserção de cabeceira ripada de peroba de demolição", "Inserção de luminária pendente de fibra com luz quente 2700K", "Inserção de plantas biofílicas nativas em vasos de barro", "Inserção de tapete artesanal de algodão cru".
+3. NO CAMPO "visualPrompt":
+   Crie um prompt em INGLÊS rigorosamente focado em FOTOGRAFIA REAL:
+   "authentic real interior photograph, real photo of the exact room, identical camera angle and wall geometry from reference image, existing floor modified with warm wood flooring, existing window upgraded to black frame glass, inserted rustic timber slatted headboard behind bed, inserted warm 2700k bedside pendant lamps, inserted lush indoor potted plants, shot on Canon 35mm lens, natural daylight, architectural digest photography, realistic physical materials, no 3d render, no cgi, no drawing, photo"
+
 - Ambiente: ${environment}
 - Estilo Arquitetônico Desejado: ${style}
 - Orçamento Teto: R$ ${budget.toFixed(2)}
-- Detalhes / Observações: ${propertyDetails || 'Espaço de fazenda no ecoturismo do Cerrado'}
+- Detalhes / Observações: ${propertyDetails || 'Espaço de pousada rural no ecoturismo brasileiro'}
 
-Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em formato JSON com o seguinte formato:
+Responda ESTRITAMENTE em formato JSON:
 {
-  "title": "Nome convidativo do projeto (ex: Suíte Master Biofílica com Vista)",
-  "summary": "Resumo executivo de 2 frases explicando a transformação arquitetônica e foco na experiência",
+  "title": "Nome do projeto (ex: Retrofit Realista • ${environment} ${style})",
+  "summary": "Resumo de 2 frases das intervenções realistas feitas no ambiente",
   "estimatedRoiMonths": 12,
   "currentEstimatedDailyRate": 160,
   "projectedDailyRate": 480,
+  "modifications": [
+    "Substituição do piso existente por madeira ecológica térmica",
+    "Modernização da esquadria da janela atual para perfil preto fosco",
+    "Pintura da parede de alvenaria em tom linho mineral"
+  ],
+  "insertions": [
+    "Inserção de cabeceira ripada em peroba de demolição",
+    "Inserção de luminária pendente artesanal com luz quente 2700K",
+    "Inserção de vasos com plantas biofílicas nativas",
+    "Inserção de tapete de tear manual em algodão e juta"
+  ],
   "keyImprovements": [
-    "Melhoria 1 com material específico",
-    "Melhoria 2 com material específico",
-    "Melhoria 3 com material específico",
-    "Melhoria 4 com material específico"
+    "Piso amadeirado térmico antiderrapante",
+    "Janela com esquadria moderna e isolamento",
+    "Cabeceira com iluminação cênica acolhedora",
+    "Decoração biofílica com artesanato regional"
   ],
   "sustainabilityHighlights": [
-    "Destaque sustentável 1",
-    "Destaque sustentável 2",
-    "Destaque sustentável 3"
+    "Preservação integral da alvenaria original",
+    "Madeira de demolição e mão de obra de cooperativas locais",
+    "Lâmpadas LED 2700K de baixíssimo consumo"
   ],
-  "recommendedCreditLine": "Linha recomendada (ex: Pronaf Ecoturismo & Reforma Verde - 3,5% a.a.)"
+  "recommendedCreditLine": "Pronaf Ecoturismo & Reforma Verde (3,5% a.a.)",
+  "visualPrompt": "authentic real interior photograph of the renovated room, shot on 35mm lens, realistic materials, photo"
 }`;
 
     const parts: any[] = [{ text: prompt }];
 
-    if (imageBase64) {
+    if (cleanData) {
       parts.push({
         inline_data: {
-          mime_type: 'image/jpeg',
-          data: imageBase64,
+          mime_type: mimeType,
+          data: cleanData,
         },
       });
     }
@@ -245,6 +360,17 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
           const projectedRate = parsed.projectedDailyRate || 480;
           const increasePercent = Math.round(((projectedRate - currentRate) / currentRate) * 100);
 
+          const publicImageUrl = await uploadPromise;
+          const promptToUse = parsed.visualPrompt || this.buildArchitecturalVisualPrompt(environment, style, parsed.keyImprovements);
+          const safePrompt = encodeURIComponent(promptToUse.trim());
+          const seed = Math.floor(Math.random() * 900000) + 100000;
+          
+          let generatedImageUrl = `https://image.pollinations.ai/prompt/${safePrompt}?width=1024&height=640&model=flux&seed=${seed}&nologo=true`;
+          if (publicImageUrl) {
+            // Img2Img real: Condiciona a difusão na foto original do cliente, preservando as paredes e janelas!
+            generatedImageUrl += `&image=${encodeURIComponent(publicImageUrl)}`;
+          }
+
           return {
             title: parsed.title || `Projeto 3D • ${environment} Estilo ${style}`,
             summary: parsed.summary || 'Modernização arquitetônica com materiais sustentáveis e alto valor de ocupação.',
@@ -259,12 +385,25 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
               'Cama King Size com cabeceira artesanal de madeira nobre',
               'Banheiro com chuveiro solar pressurizado e pedras locais',
             ],
+            modifications: parsed.modifications || [
+              'Substituição do piso existente por madeira ecológica térmica',
+              'Modernização da esquadria da janela atual para perfil preto',
+              'Pintura suave da parede em tom linho mineral',
+            ],
+            insertions: parsed.insertions || [
+              'Inserção de cabeceira ripada em madeira de demolição',
+              'Inserção de luminárias quentes 2700K dimerizáveis',
+              'Inserção de plantas biofílicas nativas (Costela-de-adão)',
+              'Inserção de tapete de tear manual em algodão cru',
+            ],
             sustainabilityHighlights: parsed.sustainabilityHighlights || [
               'Energia solar e ventilação bioclimática cruzada',
               'Madeiras certificadas e mão de obra de cooperativas locais',
               'Reúso inteligente de água para paisagismo',
             ],
             recommendedCreditLine: parsed.recommendedCreditLine || 'Pronaf Ecoturismo & Reforma Verde (3,5% a.a.)',
+            generatedImageUrl,
+            visualPrompt: promptToUse,
             rawAiResponse: jsonText,
           };
         }
@@ -278,6 +417,21 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
     const projectedRate = style.toLowerCase().includes('charme') ? 520 : 450;
     const increasePercent = Math.round(((projectedRate - currentRate) / currentRate) * 100);
 
+    const fallbackImprovements = [
+      'Esquadria de vidro panorâmica integrada à mata nativa',
+      'Piso amadeirado térmico de reflorestamento com isolamento acústico',
+      'Cabeceira rústica em peroba com iluminação cênica 2700K dimerizável',
+      'Deck suspenso externo com ofurô e banheira ecológica',
+    ];
+    const publicImageUrlFallback = await uploadPromise;
+    const fallbackVisualPrompt = this.buildArchitecturalVisualPrompt(environment, style, fallbackImprovements);
+    const safePrompt = encodeURIComponent(fallbackVisualPrompt);
+    const seed = Math.floor(Math.random() * 900000) + 100000;
+    let generatedImageUrl = `https://image.pollinations.ai/prompt/${safePrompt}?width=1024&height=640&model=flux&seed=${seed}&nologo=true`;
+    if (publicImageUrlFallback) {
+      generatedImageUrl += `&image=${encodeURIComponent(publicImageUrlFallback)}`;
+    }
+
     return {
       title: `Projeto 3D • ${environment} Estilo ${style}`,
       summary: `Retrofit ecológico gerado pela IA RaizTur com base na tipologia de pousada rural, valorizando materiais locais e paisagismo integrado.`,
@@ -286,11 +440,17 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
       currentEstimatedDailyRate: currentRate,
       projectedDailyRate: projectedRate,
       potentialIncreasePercent: increasePercent,
-      keyImprovements: [
-        'Esquadria de vidro panorâmica integrada à mata nativa',
-        'Piso amadeirado térmico de reflorestamento com isolamento acústico',
-        'Cabeceira rústica em peroba com iluminação cênica 2700K dimerizável',
-        'Deck suspenso externo com ofurô e banheira ecológica',
+      keyImprovements: fallbackImprovements,
+      modifications: [
+        'Substituição do piso cerâmico por piso amadeirado térmico',
+        'Modernização da janela existente com perfil preto fosco',
+        'Pintura mineral em tom areia fosco',
+      ],
+      insertions: [
+        'Inserção de cabeceira de cama em madeira de demolição',
+        'Inserção de luminária pendente de palha com luz quente 2700K',
+        'Inserção de vasos com folhagens biofílicas ao lado da janela',
+        'Inserção de tapete artesanal de juta e enxoval em linho',
       ],
       sustainabilityHighlights: [
         'Captação de luz natural e ventilação cruzada bioclimática',
@@ -298,6 +458,8 @@ Elabore um diagnóstico arquitetônico estruturado. Responda ESTRITAMENTE em for
         'Trabalho com artesãos e fornecedores da cooperativa local',
       ],
       recommendedCreditLine: 'Pronaf Ecoturismo & Reforma Verde (3,5% a.a.)',
+      generatedImageUrl,
+      visualPrompt: fallbackVisualPrompt,
       rawAiResponse: '',
     };
   }

@@ -254,6 +254,8 @@ class ApiService {
     // Fallback nativo
     final currentRate = 180;
     final projectedRate = style.toLowerCase().contains('charme') ? 480 : 380;
+    final fallbackPrompt = Uri.encodeComponent(
+        'photorealistic 8k architectural interior design render luxury eco lodge $environment $style style brazilian rural tourism reclaimed wood panoramic glass windows warm lighting 8k');
     return {
       'title': 'Projeto 3D • $environment Estilo $style',
       'summary':
@@ -275,6 +277,8 @@ class ApiService {
         'Reúso inteligente de água para áreas verdes',
       ],
       'recommendedCreditLine': 'Pronaf Ecoturismo & Reforma Verde (3,5% a.a.)',
+      'generatedImageUrl':
+          'https://image.pollinations.ai/prompt/$fallbackPrompt?width=1024&height=640&model=flux&seed=2026&nologo=true',
       'rawAiResponse': '',
     };
   }

@@ -52,6 +52,21 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
 
   // Comparação Antes / Depois
   bool _showAfter = true;
+  bool _useOriginalPhotoWithStaging = true;
+  double _stagingIntensity = 0.85;
+  String? _selectedHotspot;
+
+  // Objetos visuais reais inseridos e modificados no cenário original
+  bool _enableStagedChair = true;
+  bool _enableStagedHeadboard = true;
+  bool _enableStagedLamp = true;
+  bool _enableStagedPlant = true;
+  bool _enableStagedFloor = true;
+
+  Offset _chairPosition = const Offset(20, 85);
+  Offset _plantPosition = const Offset(230, 80);
+  Offset _lampPosition = const Offset(150, 0);
+  Offset _headboardPosition = const Offset(35, 25);
 
   // Arquivo de foto real do computador
   File? _selectedCustomImageFile;
@@ -433,6 +448,17 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       _dynamicChatMessages.clear();
       _aiDiagnosisResult = null;
       _selectedCustomImageFile = null;
+      _selectedHotspot = null;
+      _useOriginalPhotoWithStaging = true;
+      _chairPosition = const Offset(20, 85);
+      _plantPosition = const Offset(230, 80);
+      _lampPosition = const Offset(150, 0);
+      _headboardPosition = const Offset(35, 25);
+      _enableStagedChair = true;
+      _enableStagedHeadboard = true;
+      _enableStagedLamp = true;
+      _enableStagedPlant = true;
+      _enableStagedFloor = true;
     });
 
     _recordingTimer?.cancel();
@@ -511,6 +537,16 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
       _dynamicChatMessages.clear();
       _aiDiagnosisResult = null;
       _selectedCustomImageFile = null;
+      _selectedHotspot = null;
+      _chairPosition = const Offset(20, 85);
+      _plantPosition = const Offset(230, 80);
+      _lampPosition = const Offset(150, 0);
+      _headboardPosition = const Offset(35, 25);
+      _enableStagedChair = true;
+      _enableStagedHeadboard = true;
+      _enableStagedLamp = true;
+      _enableStagedPlant = true;
+      _enableStagedFloor = true;
     });
   }
 
@@ -583,166 +619,1310 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
     return _buildChatView();
   }
 
-  // Tela Inicial: Design Fidedigno do Figma (tela refoma IA.svg)
+  // Tela Inicial: Design Fidedigno e Autêntico RaizTur (Fiel à imagem enviada)
   Widget _buildIntroView() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
       children: [
-        // 1. Topo: Logo Raiztur + Pill "IA Arquiteto"
+        // 1. Topo: Tag REFORMA IA + Botão de Câmera/Scanner no canto direito
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RaizTurTheme.buildLogo(size: 52, radius: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: RaizTurTheme.amberLight,
-                borderRadius: BorderRadius.circular(12.5),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    size: 13,
-                    color: RaizTurTheme.forestGreen,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'REFORMA IA',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF105B2C),
+                    letterSpacing: 0.8,
                   ),
-                  SizedBox(width: 5),
-                  Text(
-                    'IA Arquiteto',
-                    style: TextStyle(
-                      color: RaizTurTheme.forestGreen,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Enxergue o potencial de\ncada espaço',
+                  style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF133625),
+                    letterSpacing: -0.5,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+            // Botão Verde com Ícone de Câmera
+            InkWell(
+              onTap: _openNativeFilePicker,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF105B2C),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF105B2C).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                child: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: Colors.white,
+                  size: 22,
+                ),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 22),
+        const SizedBox(height: 8),
 
-        // 2. Título Hero: "Reforma Inteligente com IA"
-        Text.rich(
-          const TextSpan(
-            children: [
-              TextSpan(
-                text: 'Reforma\nInteligente ',
-                style: TextStyle(
-                  fontFamily: 'Roboto',
-                  fontSize: 29,
-                  fontWeight: FontWeight.w900,
-                  color: RaizTurTheme.darkForest,
-                  letterSpacing: -0.5,
-                  height: 1.1,
-                ),
-              ),
-              TextSpan(
-                text: 'com IA',
-                style: TextStyle(
-                  fontFamily: 'Roboto',
-                  fontSize: 29,
-                  fontWeight: FontWeight.w900,
-                  color: RaizTurTheme.forestGreen,
-                  letterSpacing: -0.5,
-                  height: 1.1,
-                ),
-              ),
-            ],
-          ),
-          semanticsLabel: 'Reforma Inteligente com IA',
-        ),
-
-        const SizedBox(height: 10),
-
-        // 3. Subtítulo
         const Text(
-          'Filme seu espaço e receba um projeto 3D completo para valorizar sua pousada.',
+          'Transforme ambientes autênticos, preserve suas raízes\ne descubra o retorno do investimento.',
           style: TextStyle(
-            fontSize: 13.5,
-            color: RaizTurTheme.textMuted,
-            height: 1.35,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-
-        const SizedBox(height: 22),
-
-        // 4. Showcase Visual Card com imagem do quarto, badge e botão flutuante AR
-        _buildShowcaseImageCard(),
-
-        const SizedBox(height: 26),
-
-        // 5. Seção Arquiteto Inteligente IA
-        const Text(
-          'Arquiteto Inteligente IA',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
-            color: RaizTurTheme.darkForest,
-            letterSpacing: -0.3,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Converse com nossa IA para planejar a reforma da sua pousada com maquete 3D e orçamento instantâneo.',
-          style: TextStyle(
-            fontSize: 13,
-            color: RaizTurTheme.textMuted,
+            fontSize: 12.5,
+            color: Color(0xFF718078),
             height: 1.35,
           ),
         ),
+
+        const SizedBox(height: 20),
+
+        // 2. Card Visual Principal com Foto + Badges Interativos + Antes/Depois
+        _buildHeroVisualCardWithHotspots(),
 
         const SizedBox(height: 18),
 
-        // 6. Card com os 3 Passos (Chat IA, Filmar 360°, Projeto 3D)
-        _buildStepsCard(),
+        // 3. Card Diagnóstico IA (Inserções sugeridas + Modificações com checkboxes)
+        _buildCleanDiagnosisCard(),
 
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
 
-        // 7. Botão Primário: "Começar Projeto"
-        SizedBox(
-          height: 56,
-          child: ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _hasStartedChat = true;
-              });
-              _scrollToBottom();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: RaizTurTheme.forestGreen,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Começar Projeto',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded, size: 20),
-              ],
-            ),
-          ),
-        ),
+        // 4. Card Retorno Estimado ("Um investimento que se paga")
+        _buildCleanRoiSummaryCard(),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
       ],
     );
   }
 
+  // Card Visual com Foto + Hotspots Flutuantes circulares (Estrelas & Folha) + Antes/Depois
+  Widget _buildHeroVisualCardWithHotspots() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE5EDE8), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Área da Imagem com AspectRatio
+          Container(
+            height: 310,
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(23)),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(23)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Imagem Real (Quarto Rústico / Foto do Computador)
+                  if (_showAfter) ...[
+                    if (_selectedCustomImageFile != null)
+                      Image.file(_selectedCustomImageFile!, fit: BoxFit.cover)
+                    else
+                      Image.network(
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Image.asset('assets/reforma_room.jpeg', fit: BoxFit.cover),
+                      ),
+                    // Atmosfera Quente 2700K
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.1, -0.2),
+                          radius: 1.2,
+                          colors: [
+                            const Color(0xFFFDE68A).withValues(alpha: 0.22),
+                            const Color(0xFFD97706).withValues(alpha: 0.08),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    if (_selectedCustomImageFile != null)
+                      Image.file(_selectedCustomImageFile!, fit: BoxFit.cover)
+                    else
+                      Image.network(
+                        'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Image.asset('assets/reforma_room.jpeg', fit: BoxFit.cover),
+                      ),
+                  ],
+
+                  // Badge Superior Esquerdo: "✦ Projeto IA • Suíte Ipê"
+                  Positioned(
+                    top: 14,
+                    left: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF133625).withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.auto_awesome, size: 12, color: Color(0xFFFFB511)),
+                          SizedBox(width: 5),
+                          Text(
+                            'Projeto IA • Suíte Ipê',
+                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Botão Fullscreen no canto superior direito
+                  Positioned(
+                    top: 14,
+                    right: 14,
+                    child: InkWell(
+                      onTap: _openFullscreenImageViewer,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF133625).withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ),
+
+                  // Hotspot 1: Círculo Branco com Borda Amarela (Luz / Estrelas)
+                  Positioned(
+                    top: 105,
+                    left: 135,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFFB511), width: 2),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.auto_awesome, color: Color(0xFF105B2C), size: 20),
+                      ),
+                    ),
+                  ),
+
+                  // Hotspot 2: Círculo Branco com Borda Amarela (Biofilia / Folha)
+                  Positioned(
+                    bottom: 75,
+                    right: 75,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFFB511), width: 2),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.eco_rounded, color: Color(0xFF105B2C), size: 20),
+                      ),
+                    ),
+                  ),
+
+                  // Alternador Antes / Depois Central Inferior
+                  Positioned(
+                    bottom: 14,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE5EDE8),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GestureDetector(
+                              onTap: () => setState(() => _showAfter = false),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: !_showAfter ? Colors.white : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Antes',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: !_showAfter ? const Color(0xFF133625) : const Color(0xFF718078),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => setState(() => _showAfter = true),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: _showAfter ? const Color(0xFF105B2C) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Depois',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _showAfter ? Colors.white : const Color(0xFF718078),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Rodapé do Card: "Trocar foto" e "Ver comparação"
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: _openNativeFilePicker,
+                  child: Row(
+                    children: const [
+                      Icon(Icons.file_upload_outlined, size: 18, color: Color(0xFF105B2C)),
+                      SizedBox(width: 6),
+                      Text(
+                        'Trocar foto',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF105B2C),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                InkWell(
+                  onTap: _openFullscreenImageViewer,
+                  child: Row(
+                    children: const [
+                      Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF105B2C)),
+                      SizedBox(width: 6),
+                      Text(
+                        'Ver comparação',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF105B2C),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCleanDiagnosisCard() {
+    final modifications = (_aiDiagnosisResult?['modifications'] as List<dynamic>?)?.cast<String>() ?? [
+      'Lixar piso de madeira',
+      'Aplicar cera natural',
+      'Pintura mineral nas paredes',
+    ];
+    final insertions = (_aiDiagnosisResult?['insertions'] as List<dynamic>?)?.cast<String>() ?? [
+      'Poltrona de fibra natural',
+      'Plantas nativas',
+      'Roupa de cama em linho',
+    ];
+    final title = _aiDiagnosisResult?['title'] ?? 'Charme rural contemporâneo';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5EDE8), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Topo: Ícone Menta + Título
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF5EE),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Center(
+                  child: Icon(Icons.auto_awesome, color: Color(0xFF105B2C), size: 20),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'DIAGNÓSTICO IA',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF105B2C),
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF133625),
+                        letterSpacing: -0.3,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: Color(0xFFE5EDE8)),
+          const SizedBox(height: 14),
+
+          // Seção: Inserções sugeridas
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Inserções sugeridas',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF133625)),
+              ),
+              Text(
+                '${insertions.length} itens',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF718078)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          ...insertions.map((item) => _buildChecklistItem(icon: Icons.add, label: item, isChecked: true)),
+
+          const SizedBox(height: 16),
+
+          // Seção: Modificações
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Modificações',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF133625)),
+              ),
+              Text(
+                '${modifications.length} itens',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF718078)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          ...modifications.map((item) => _buildChecklistItem(icon: Icons.check, label: item, isChecked: true)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChecklistItem({required IconData icon, required String label, required bool isChecked}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: const Color(0xFF105B2C),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Center(
+              child: Icon(Icons.check, size: 13, color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(icon, size: 14, color: const Color(0xFF718078)),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF2C3E35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCleanRoiSummaryCard() {
+    final currentRate = _aiDiagnosisResult?['currentRate'] ?? 100;
+    final projectedRate = _aiDiagnosisResult?['projectedRate'] ?? 420;
+    final rateIncrease = ((projectedRate - currentRate) / (currentRate > 0 ? currentRate : 1) * 100).toInt();
+    final paybackMonths = _aiDiagnosisResult?['paybackMonths'] ?? 7;
+    final calculatedCost = (_aiDiagnosisResult?['estimatedCost'] as num?)?.toDouble() ?? (_budgetRange * 0.25);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5EDE8), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Topo: Ícone Gráfico + Título
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF5EE),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Center(
+                  child: Icon(Icons.bar_chart_rounded, color: Color(0xFF105B2C), size: 22),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'RETORNO ESTIMADO',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF105B2C),
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Um investimento que se paga',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF133625),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
+
+          // Linha 1: Diária Atual vs Diária Projetada
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Diária atual', style: TextStyle(fontSize: 10.5, color: Color(0xFF718078))),
+                    const SizedBox(height: 2),
+                    Text(
+                      'R\$ $currentRate',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF133625)),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Diária projetada', style: TextStyle(fontSize: 10.5, color: Color(0xFF718078))),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text(
+                          'R\$ $projectedRate',
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF105B2C)),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEAF5EE),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '+$rateIncrease%',
+                            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Linha 2: Ocupação Prevista vs Orçamento
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Ocupação prevista', style: TextStyle(fontSize: 10.5, color: Color(0xFF718078))),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Text(
+                          '68%',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF133625)),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEAF5EE),
+                            borderRadius: BorderRadius.all(Radius.circular(6)),
+                          ),
+                          child: const Text(
+                            '+24 p.p.',
+                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Orçamento', style: TextStyle(fontSize: 10.5, color: Color(0xFF718078))),
+                    const SizedBox(height: 2),
+                    Text(
+                      'R\$ ${calculatedCost.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF133625)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Retorno em meses
+          const Text('Retorno em', style: TextStyle(fontSize: 10.5, color: Color(0xFF718078))),
+          const SizedBox(height: 2),
+          Text(
+            '$paybackMonths meses',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF105B2C)),
+          ),
+
+          const SizedBox(height: 16),
+          const Text(
+            'Projeção baseada em pousadas similares na sua região e sazonalidade local.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF718078), height: 1.3),
+          ),
+          const SizedBox(height: 14),
+
+          // Botão Exportar Dossiê para o Banco
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                SimulationBottomSheet.show(context, mockCreditOffers.first);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF105B2C),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text(
+                'Exportar dossiê para o banco',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Botão de Consultoria / Planejador com IA
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _hasStartedChat = true;
+                });
+                _scrollToBottom();
+              },
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF105B2C), width: 1.2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFF105B2C)),
+              label: const Text(
+                'Iniciar Consultoria Personalizada com IA',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // Card com Imagem 3D, Badge e Botão Flutuante AR
+
+  Widget _buildInterventionsSection() {
+    final modifications = (_aiDiagnosisResult?['modifications'] as List<dynamic>?)?.cast<String>() ?? [
+      'Substituição do piso cerâmico por piso amadeirado térmico',
+      'Modernização da esquadria da janela atual para perfil preto fosco',
+      'Pintura suave da parede de alvenaria em tom linho mineral',
+    ];
+    final insertions = (_aiDiagnosisResult?['insertions'] as List<dynamic>?)?.cast<String>() ?? [
+      'Inserção de cabeceira ripada em peroba de demolição',
+      'Inserção de luminária pendente artesanal com luz quente 2700K',
+      'Inserção de plantas biofílicas nativas ao lado da janela',
+      'Inserção de tapete de tear manual em algodão e juta',
+    ];
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: RaizTurTheme.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_fix_high_rounded, color: RaizTurTheme.forestGreen, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Alterações Feitas no Cenário pela IA',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w900,
+                  color: RaizTurTheme.darkForest,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Grupo 1: Modificações no Espaço Existente
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F5E9),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.tune_rounded, size: 13, color: RaizTurTheme.forestGreen),
+                SizedBox(width: 4),
+                Text(
+                  'MODIFICAÇÕES NO ESPAÇO',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: RaizTurTheme.forestGreen),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...modifications.map((mod) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.check_circle_rounded, size: 15, color: RaizTurTheme.forestGreen),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    mod,
+                    style: const TextStyle(fontSize: 12, color: RaizTurTheme.darkForest, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          )),
+
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+
+          // Grupo 2: Inserções no Cenário
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add_circle_outline_rounded, size: 13, color: Color(0xFFB45309)),
+                SizedBox(width: 4),
+                Text(
+                  'INSERÇÕES DE ITENS NO CENÁRIO',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFFB45309)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...insertions.map((ins) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.stars_rounded, size: 15, color: Color(0xFFD97706)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ins,
+                    style: const TextStyle(fontSize: 12, color: RaizTurTheme.darkForest, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+
+  Widget _buildStagingPin({
+    required String id,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+  }) {
+    final isSelected = _selectedHotspot == id;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedHotspot = isSelected ? null : id;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.symmetric(horizontal: isSelected ? 9 : 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? color : Colors.black.withValues(alpha: 0.75),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.45),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: Colors.white),
+            if (isSelected) ...[
+              const SizedBox(width: 4),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _getHotspotDescription(String id) {
+    switch (id) {
+      case 'cabeceira':
+        return '🪵 Inserção de Cabeceira: Painel ripado de peroba de demolição com luz embutida.';
+      case 'iluminacao':
+        return '💡 Inserção de Luz Quente 2700K: Pendente artesanal com luz acolhedora dimerizável.';
+      case 'janela':
+        return '🪟 Modificação da Janela: Esquadria preta com vidro acústico e vista panorâmica.';
+      case 'piso':
+        return '🪵 Modificação do Piso: Piso amadeirado térmico de reflorestamento.';
+      case 'plantas':
+        return '🪴 Inserção Biofílica: Plantas nativas de sombra para conexão com a natureza.';
+      default:
+        return 'Intervenção pontual sustentável com acabamento nobre.';
+    }
+  }
+
+
+  Widget _buildStagedChair() {
+    return Positioned(
+      left: _chairPosition.dx,
+      top: _chairPosition.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            _chairPosition += details.delta;
+          });
+        },
+        child: Container(
+          width: 76,
+          height: 84,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.38),
+                blurRadius: 10,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Estrutura de madeira da cadeira
+              Container(
+                width: 66,
+                height: 74,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF8D5B4C), Color(0xFF5A3629)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFB57D61), width: 1.5),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE2C9A5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.chair_rounded, size: 44, color: Color(0xFF5A3629)),
+                  ),
+                ),
+              ),
+
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStagedHeadboard() {
+    return Positioned(
+      left: _headboardPosition.dx,
+      top: _headboardPosition.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            _headboardPosition += details.delta;
+          });
+        },
+        child: Container(
+          width: 220,
+          height: 68,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF6B4226), Color(0xFF4A2E1B)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: const Color(0xFFFDE68A).withValues(alpha: 0.45),
+                blurRadius: 16,
+                spreadRadius: 2,
+                offset: const Offset(0, -3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(
+              18,
+              (index) => Container(
+                width: 6.5,
+                height: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF8B5A2B),
+                      index % 2 == 0 ? const Color(0xFF5C3A21) : const Color(0xFF704214),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStagedLamp() {
+    return Positioned(
+      left: _lampPosition.dx,
+      top: _lampPosition.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            _lampPosition += details.delta;
+          });
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 2, height: 24, color: Colors.black87),
+            Container(
+              width: 34,
+              height: 24,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFD4A373), Color(0xFFA98467)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(12), bottom: Radius.circular(4)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.65),
+                    blurRadius: 18,
+                    spreadRadius: 4,
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(Icons.lightbulb_rounded, size: 15, color: Color(0xFFFEF3C7)),
+              ),
+            ),
+            Container(
+              width: 75,
+              height: 35,
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFFDE68A).withValues(alpha: 0.45),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStagedPlant() {
+    return Positioned(
+      left: _plantPosition.dx,
+      top: _plantPosition.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            _plantPosition += details.delta;
+          });
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.eco_rounded, size: 48, color: Color(0xFF15803D)),
+            ),
+            Container(
+              width: 30,
+              height: 24,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFC86D51), Color(0xFF9E4730)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                border: Border.all(color: const Color(0xFFE08D74), width: 1),
+              ),
+            ),
+
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStagedFloor() {
+    return Positioned(
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 60,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.transparent,
+              const Color(0xFF8B5A2B).withValues(alpha: 0.45),
+              const Color(0xFF5C3A21).withValues(alpha: 0.70),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                '🪵 Modificação: Piso Amadeirado Térmico',
+                style: TextStyle(color: Color(0xFFFDE68A), fontSize: 8.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStagingToolbar() {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.touch_app_rounded, size: 15, color: RaizTurTheme.forestGreen),
+              SizedBox(width: 6),
+              Text(
+                'Itens soltos para posicionar livremente no quarto:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildStagingToggleChip(
+                  label: '🪑 Cadeira Rústica',
+                  isActive: _enableStagedChair,
+                  onTap: () => setState(() => _enableStagedChair = !_enableStagedChair),
+                ),
+                const SizedBox(width: 8),
+                _buildStagingToggleChip(
+                  label: '🪵 Construção / Ripado',
+                  isActive: _enableStagedHeadboard,
+                  onTap: () => setState(() => _enableStagedHeadboard = !_enableStagedHeadboard),
+                ),
+                const SizedBox(width: 8),
+                _buildStagingToggleChip(
+                  label: '💡 Luz Quente 2700K',
+                  isActive: _enableStagedLamp,
+                  onTap: () => setState(() => _enableStagedLamp = !_enableStagedLamp),
+                ),
+                const SizedBox(width: 8),
+                _buildStagingToggleChip(
+                  label: '🪴 Planta Biofílica',
+                  isActive: _enableStagedPlant,
+                  onTap: () => setState(() => _enableStagedPlant = !_enableStagedPlant),
+                ),
+                const SizedBox(width: 8),
+                _buildStagingToggleChip(
+                  label: '🪵 Piso Amadeirado',
+                  isActive: _enableStagedFloor,
+                  onTap: () => setState(() => _enableStagedFloor = !_enableStagedFloor),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStagingToggleChip({
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isActive ? RaizTurTheme.forestGreen : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isActive ? RaizTurTheme.forestGreen : RaizTurTheme.borderLight,
+            width: 1.2,
+          ),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: RaizTurTheme.forestGreen.withValues(alpha: 0.25),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isActive ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
+              size: 13,
+              color: isActive ? Colors.white : RaizTurTheme.darkForest,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: isActive ? Colors.white : RaizTurTheme.darkForest,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildShowcaseImageCard() {
     return Container(
       height: 220,
@@ -761,19 +1941,30 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Imagem 3D fidedigna extraída do Figma
-            Image.asset(
-              'assets/reforma_room.jpeg',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: const Color(0xFF2C3E50),
-                  child: const Center(
-                    child: Icon(Icons.room_preferences_rounded, size: 64, color: Colors.white54),
-                  ),
-                );
-              },
-            ),
+            // Imagem 3D do Projeto (gerada dinamicamente pela IA ou render base)
+            if (_aiDiagnosisResult?['generatedImageUrl'] != null &&
+                _aiDiagnosisResult!['generatedImageUrl'].toString().isNotEmpty)
+              Image.network(
+                _aiDiagnosisResult!['generatedImageUrl'],
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Image.asset(
+                  'assets/reforma_room.jpeg',
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              Image.asset(
+                'assets/reforma_room.jpeg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    color: const Color(0xFF2C3E50),
+                    child: const Center(
+                      child: Icon(Icons.room_preferences_rounded, size: 64, color: Colors.white54),
+                    ),
+                  );
+                },
+              ),
 
             // Gradiente sutil para acabamento visual
             Container(
@@ -1835,6 +3026,223 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
   }
 
   // 4. PROJETO DE REFORMA GERADO
+
+  void _openFullscreenImageViewer() {
+    bool fullscreenAfter = _showAfter;
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.95),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Imagem Interativa com Zoom e Pan livre
+                  Center(
+                    child: InteractiveViewer(
+                      minScale: 0.6,
+                      maxScale: 5.0,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 10,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (fullscreenAfter) ...[
+                                if (_selectedCustomImageFile != null)
+                                  Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.file(
+                                        _selectedCustomImageFile!,
+                                        fit: BoxFit.contain,
+                                      ),
+                                      // Luz Quente 2700K
+                                      Opacity(
+                                        opacity: _stagingIntensity.clamp(0.0, 1.0),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            gradient: RadialGradient(
+                                              center: const Alignment(0.15, -0.2),
+                                              radius: 1.1,
+                                              colors: [
+                                                const Color(0xFFFDE68A).withValues(alpha: 0.28),
+                                                const Color(0xFFD97706).withValues(alpha: 0.12),
+                                                Colors.transparent,
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (_enableStagedHeadboard) _buildStagedHeadboard(),
+                                      if (_enableStagedFloor) _buildStagedFloor(),
+                                      if (_enableStagedLamp) _buildStagedLamp(),
+                                      if (_enableStagedChair) _buildStagedChair(),
+                                      if (_enableStagedPlant) _buildStagedPlant(),
+                                    ],
+                                  )
+                                else if (_aiDiagnosisResult?['generatedImageUrl'] != null)
+                                  Image.network(
+                                    _aiDiagnosisResult!['generatedImageUrl'],
+                                    fit: BoxFit.contain,
+                                  )
+                                else
+                                  Image.asset('assets/reforma_room.jpeg', fit: BoxFit.contain),
+                              ] else ...[
+                                if (_selectedCustomImageFile != null)
+                                  Image.file(_selectedCustomImageFile!, fit: BoxFit.contain)
+                                else
+                                  Image.asset('assets/reforma_room.jpeg', fit: BoxFit.contain),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Barra Superior: Título e Botão Fechar
+                  Positioned(
+                    top: 16,
+                    left: 20,
+                    right: 20,
+                    child: SafeArea(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  fullscreenAfter ? Icons.auto_awesome : Icons.camera_alt_rounded,
+                                  size: 14,
+                                  color: fullscreenAfter ? RaizTurTheme.amberGold : Colors.white70,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  fullscreenAfter ? 'DEPOIS (Com Alterações)' : 'ANTES (Foto Original)',
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () => Navigator.pop(ctx),
+                            child: Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.75),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Dica de Zoom
+                  Positioned(
+                    top: 75,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Pince ou use a roda do mouse para dar zoom',
+                          style: TextStyle(color: Colors.white60, fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Barra Inferior: Alternador Antes / Depois
+                  Positioned(
+                    bottom: 24,
+                    left: 0,
+                    right: 0,
+                    child: SafeArea(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => setDialogState(() => fullscreenAfter = false),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: !fullscreenAfter ? Colors.white : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  child: Text(
+                                    'Foto Original (Antes)',
+                                    style: TextStyle(
+                                      color: !fullscreenAfter ? Colors.black : Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => setDialogState(() => fullscreenAfter = true),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: fullscreenAfter ? RaizTurTheme.forestGreen : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  child: Text(
+                                    'Com Alterações (Depois)',
+                                    style: TextStyle(
+                                      color: fullscreenAfter ? Colors.white : Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildProjectResultView() {
     final calculatedCost = (_budgetRange * 0.94);
 
@@ -1844,57 +3252,33 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: RaizTurTheme.forestGreen,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.auto_awesome, size: 13, color: Colors.white),
-                  SizedBox(width: 5),
                   Text(
-                    'PROJETO 3D GERADO ★',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10.5,
+                    _aiDiagnosisResult?['title'] ?? 'Reforma & Valorização',
+                    style: const TextStyle(
+                      fontSize: 20,
                       fontWeight: FontWeight.w900,
+                      color: RaizTurTheme.darkForest,
+                      letterSpacing: -0.3,
                     ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Toque na imagem para ver maior em tela cheia com zoom',
+                    style: TextStyle(fontSize: 12, color: RaizTurTheme.textMuted),
                   ),
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '8s de Análise',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
-              ),
+            IconButton(
+              tooltip: 'Ver foto em tela cheia',
+              onPressed: _openFullscreenImageViewer,
+              icon: const Icon(Icons.fullscreen_rounded, color: RaizTurTheme.forestGreen, size: 28),
             ),
           ],
-        ),
-
-        const SizedBox(height: 10),
-
-        Text(
-          'Suíte EcoTurismo',
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: RaizTurTheme.darkForest,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Plano 3D otimizado gerado pela IA a partir do seu vídeo.',
-          style: TextStyle(fontSize: 12, color: RaizTurTheme.textMuted),
         ),
 
         const SizedBox(height: 14),
@@ -1922,17 +3306,131 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                   ClipRRect(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
                     child: SizedBox(
-                      height: 195,
+                      height: 230,
                       width: double.infinity,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          if (_showAfter)
-                            Image.asset(
-                              'assets/reforma_room.jpeg',
-                              fit: BoxFit.cover,
-                            )
-                          else if (_selectedCustomImageFile != null)
+                          if (_showAfter) ...[
+                            if (_selectedCustomImageFile != null && _useOriginalPhotoWithStaging)
+                              // 1. FOTO REAL DO CLIENTE COM INSERÇÕES E MODIFICAÇÕES PONTUAIS (SEM DISTORÇÃO)
+                              Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.file(
+                                    _selectedCustomImageFile!,
+                                    fit: BoxFit.cover,
+                                  ),
+                                  // Luz e Atmosfera Quente 2700K
+                                  Opacity(
+                                    opacity: _stagingIntensity.clamp(0.0, 1.0),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: RadialGradient(
+                                          center: const Alignment(0.15, -0.2),
+                                          radius: 1.1,
+                                          colors: [
+                                            const Color(0xFFFDE68A).withValues(alpha: 0.28),
+                                            const Color(0xFFD97706).withValues(alpha: 0.12),
+                                            Colors.transparent,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  // 1. Construção: Painel Ripado de Parede
+                                  if (_enableStagedHeadboard) _buildStagedHeadboard(),
+
+                                  // 2. Modificação: Piso Amadeirado Térmico
+                                  if (_enableStagedFloor) _buildStagedFloor(),
+
+                                  // 3. Inserção: Luminária Pendente com Luz Quente
+                                  if (_enableStagedLamp) _buildStagedLamp(),
+
+                                  // 4. Inserção: Cadeira / Poltrona Rústica (Arrastável)
+                                  if (_enableStagedChair) _buildStagedChair(),
+
+                                  // 5. Inserção: Planta Biofílica com Vaso (Arrastável)
+                                  if (_enableStagedPlant) _buildStagedPlant(),
+                                ],
+                              )
+                            else if (_aiDiagnosisResult?['generatedImageUrl'] != null &&
+                                _aiDiagnosisResult!['generatedImageUrl'].toString().isNotEmpty)
+                              Image.network(
+                                _aiDiagnosisResult!['generatedImageUrl'],
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return Container(
+                                    color: const Color(0xFF1E293B),
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const SizedBox(
+                                            width: 36,
+                                            height: 36,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 3,
+                                              color: RaizTurTheme.forestGreen,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          const Text(
+                                            'Aplicando Mudanças Realistas na sua Foto...',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Estilo: ${_selectedStyle.isNotEmpty ? _selectedStyle : "Biofílico"} • Resolução 8K',
+                                            style: const TextStyle(
+                                              color: Colors.white60,
+                                              fontSize: 10.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) => Image.asset(
+                                  'assets/reforma_room.jpeg',
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            else
+                              Container(
+                                color: const Color(0xFF1E293B),
+                                child: const Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 36,
+                                        height: 36,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 3,
+                                          color: RaizTurTheme.amberGold,
+                                        ),
+                                      ),
+                                      SizedBox(height: 12),
+                                      Text(
+                                        'Inserindo Itens e Modificando Cenário...',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ] else if (_selectedCustomImageFile != null)
                             Image.file(
                               _selectedCustomImageFile!,
                               fit: BoxFit.cover,
@@ -1995,7 +3493,7 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
-                                        _showAfter ? 'ARQUITETURA HIPOTÉTICA 3D (DEPOIS)' : 'FOTO DO SEU ESPAÇO (ANTES)',
+                                        _showAfter ? 'TRANSFORMAÇÃO REALISTA (DEPOIS)' : 'FOTO ORIGINAL DO ESPAÇO (ANTES)',
                                         style: TextStyle(
                                           color: _showAfter ? Colors.black87 : Colors.white,
                                           fontSize: 9.5,
@@ -2003,13 +3501,27 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                                         ),
                                       ),
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black45,
-                                        borderRadius: BorderRadius.circular(8),
+                                    GestureDetector(
+                                      onTap: _openFullscreenImageViewer,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(alpha: 0.65),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: Colors.white24),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.zoom_in_rounded, size: 14, color: Colors.white),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Ver Maior',
+                                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      child: const Text('26.4 m²', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
                                     ),
                                   ],
                                 ),
@@ -2084,6 +3596,10 @@ class _AiRenovationPlannerScreenState extends State<AiRenovationPlannerScreen> {
                   ),
                 ],
               ),
+
+              _buildInterventionsSection(),
+
+              const SizedBox(height: 14),
 
               // Métricas de Impacto em Estilo Cartão da Referência
               Padding(
