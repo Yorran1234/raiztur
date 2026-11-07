@@ -117,9 +117,9 @@ class _AuthModalState extends State<AuthModal> {
                 RaizTurTheme.buildLogo(size: 24),
                 const SizedBox(width: 8),
                 Text(
-                  _isLogin ? 'Acessar Conta' : 'Cadastro de Produtor',
+                  _isLogin ? 'Entrar na sua conta' : 'Criar sua conta',
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: 21,
                     fontWeight: FontWeight.w900,
                     color: RaizTurTheme.darkForest,
                   ),
@@ -131,7 +131,7 @@ class _AuthModalState extends State<AuthModal> {
               _isLogin
                   ? 'Entre com seu e-mail ou telefone cadastrado'
                   : 'Crie sua conta para solicitar crédito e projetos de IA',
-              style: const TextStyle(fontSize: 12, color: RaizTurTheme.textMuted),
+              style: const TextStyle(fontSize: 15, color: RaizTurTheme.textMuted),
             ),
 
             if (_errorMessage != null) ...[
@@ -150,7 +150,7 @@ class _AuthModalState extends State<AuthModal> {
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: Color(0xFF991B1B), fontSize: 11.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFF991B1B), fontSize: 14.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -163,21 +163,25 @@ class _AuthModalState extends State<AuthModal> {
             if (!_isLogin) ...[
               TextField(
                 controller: _nameCtrl,
+                style: const TextStyle(fontSize: 17),
                 decoration: InputDecoration(
-                  labelText: 'Nome do Produtor / Proprietário',
-                  prefixIcon: const Icon(Icons.person_outline, size: 20),
+                  labelText: 'Seu nome',
+                  prefixIcon: const Icon(Icons.person_outline, size: 24),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                  labelStyle: const TextStyle(fontSize: 16),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _propertyCtrl,
+                style: const TextStyle(fontSize: 17),
                 decoration: InputDecoration(
-                  labelText: 'Nome da Propriedade (ex: Sítio / Pousada)',
-                  prefixIcon: const Icon(Icons.cottage_outlined, size: 20),
+                  labelText: 'Nome do sítio ou da pousada',
+                  prefixIcon: const Icon(Icons.cottage_outlined, size: 24),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                  labelStyle: const TextStyle(fontSize: 16),
                 ),
               ),
               const SizedBox(height: 12),
@@ -185,23 +189,28 @@ class _AuthModalState extends State<AuthModal> {
 
             TextField(
               controller: _emailPhoneCtrl,
+              style: const TextStyle(fontSize: 17),
+              keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(
-                labelText: _isLogin ? 'E-mail ou Telefone' : 'E-mail',
-                prefixIcon: const Icon(Icons.email_outlined, size: 20),
+                labelText: _isLogin ? 'E-mail ou telefone' : 'E-mail',
+                prefixIcon: const Icon(Icons.email_outlined, size: 24),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                  labelStyle: const TextStyle(fontSize: 16),
               ),
             ),
             const SizedBox(height: 12),
 
             TextField(
               controller: _passwordCtrl,
+              style: const TextStyle(fontSize: 17),
               obscureText: true,
               decoration: InputDecoration(
-                labelText: 'Senha de Acesso',
-                prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                labelText: 'Senha',
+                prefixIcon: const Icon(Icons.lock_outline, size: 24),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                  labelStyle: const TextStyle(fontSize: 16),
               ),
             ),
 
@@ -209,7 +218,7 @@ class _AuthModalState extends State<AuthModal> {
 
             SizedBox(
               width: double.infinity,
-              height: 48,
+              height: 56,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _submit,
                 style: ElevatedButton.styleFrom(
@@ -221,8 +230,8 @@ class _AuthModalState extends State<AuthModal> {
                 child: _isLoading
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : Text(
-                        _isLogin ? 'Entrar no RaizTur' : 'Concluir Cadastro',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                        _isLogin ? 'Entrar' : 'Criar minha conta',
+                        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
                       ),
               ),
             ),
@@ -238,8 +247,8 @@ class _AuthModalState extends State<AuthModal> {
                   });
                 },
                 child: Text(
-                  _isLogin ? 'Não tem conta? Cadastre-se aqui' : 'Já possui conta? Faça login',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: RaizTurTheme.forestGreen),
+                  _isLogin ? 'Ainda não tenho conta' : 'Já tenho conta, quero entrar',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: RaizTurTheme.forestGreen, decoration: TextDecoration.underline),
                 ),
               ),
             ),

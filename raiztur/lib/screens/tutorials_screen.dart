@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../models/tutorial_video.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
+import '../widgets/flow_ui.dart';
 import '../widgets/video_player_dialog.dart';
 
+/// Aba EduTur: o que você quer aprender? → aulas do tema → assistir.
 class TutorialsScreen extends StatefulWidget {
   const TutorialsScreen({super.key});
 
@@ -11,568 +14,239 @@ class TutorialsScreen extends StatefulWidget {
   State<TutorialsScreen> createState() => _TutorialsScreenState();
 }
 
-class _TutorialsScreenState extends State<TutorialsScreen> {
-  String _selectedCategory = 'Todos';
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
+enum _View { home, list, search }
 
-  final List<String> _categories = [
-    'Todos',
-    'Reformas & Obras',
-    'Marketing Digital & Fotos',
-    'Gastronomia Rural',
-    'Atrair Turistas',
-    'Gestão Financeira',
+class _TutorialsScreenState extends State<TutorialsScreen> {
+  _View _view = _View.home;
+  bool _forward = true;
+  String _category = 'Todos';
+  String _query = '';
+  final _searchCtrl = TextEditingController();
+
+  static const _categories = [
+    ('Reformas & Obras', 'Melhorar quartos e espaços', Icons.handyman_outlined),
+    ('Marketing Digital & Fotos', 'Instagram, fotos e divulgação', Icons.photo_camera_outlined),
+    ('Gastronomia Rural', 'Café colonial e pratos da roça', Icons.restaurant_outlined),
+    ('Atrair Turistas', 'Trilhas, passeios e atrações', Icons.hiking_outlined),
+    ('Gestão Financeira', 'Organizar o dinheiro e as parcelas', Icons.savings_outlined),
   ];
+
+  // Mesma regra de filtro da tela anterior
+  bool _matchesCategory(TutorialVideo v, String c) =>
+      c == 'Todos' ||
+      v.category.toLowerCase().contains(c.toLowerCase()) ||
+      (c == 'Reformas & Obras' && v.category.contains('Reformas')) ||
+      (c == 'Marketing Digital & Fotos' && v.category.contains('Marketing')) ||
+      (c == 'Gastronomia Rural' && v.category.contains('Gastronomia'));
+
+  bool _matchesQuery(TutorialVideo v) {
+    final q = _query.trim().toLowerCase();
+    return q.isEmpty || v.title.toLowerCase().contains(q) || v.description.toLowerCase().contains(q) || v.channelName.toLowerCase().contains(q);
+  }
+
+  void _go(_View v, {bool forward = true}) => setState(() {
+        _forward = forward;
+        _view = v;
+      });
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _searchCtrl.dispose();
     super.dispose();
-  }
-
-  List<TutorialVideo> get _filteredVideos {
-    return mockTutorialVideos.where((v) {
-      final matchesCategory = _selectedCategory == 'Todos' ||
-          v.category.toLowerCase().contains(_selectedCategory.toLowerCase()) ||
-          (_selectedCategory == 'Reformas & Obras' && v.category.contains('Reformas')) ||
-          (_selectedCategory == 'Marketing Digital & Fotos' && v.category.contains('Marketing'));
-
-      final matchesQuery = _searchQuery.isEmpty ||
-          v.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          v.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          v.channelName.toLowerCase().contains(_searchQuery.toLowerCase());
-      return matchesCategory && matchesQuery;
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Header Minimalista Branco idêntico à imagem de referência
-            RaizTurTheme.buildStandardHeader(
-              context,
-              onProfileTap: () => AuthModal.show(context),
-            ),
-
-            // 2. Conteúdo com Scroll
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  const SizedBox(height: 6),
-
-                  // Tag EDUTUR
-                  const Text(
-                    'EDUTUR',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1B6A3C),
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Título Principal Conciso
-                  const Text(
-                    'Conhecimento para fazer seu\nnegócio florescer',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF133625),
-                      letterSpacing: -0.5,
-                      height: 1.15,
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 3. Card Destaque Hero: "CONTINUE APRENDENDO" com paisagem verde rural
-                  _buildHeroContinueLearningCard(),
-
-                  const SizedBox(height: 22),
-
-                  // 4. Seção "Explore as aulas" + Campo de Busca Clean
-                  Row(
-                    children: [
-                      const Text(
-                        'Explore as aulas',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF133625),
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      // Input de Busca em Pill Arredondado
-                      Expanded(
-                        child: Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFDFE8E0), width: 1.2),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.search_rounded, size: 18, color: Color(0xFF718078)),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: TextField(
-                                  controller: _searchController,
-                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF133625)),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Buscar aula...',
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    hintStyle: TextStyle(color: Color(0xFF9EABA3), fontSize: 12),
-                                  ),
-                                  onChanged: (val) => setState(() => _searchQuery = val),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 5. Categorias em Pílulas (Pill verde ativa com "Todos")
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _categories.map((category) {
-                        final isSelected = _selectedCategory == category;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: InkWell(
-                            onTap: () => setState(() => _selectedCategory = category),
-                            borderRadius: BorderRadius.circular(22),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFF105B2C) : Colors.white,
-                                borderRadius: BorderRadius.circular(22),
-                                border: Border.all(
-                                  color: isSelected ? const Color(0xFF105B2C) : const Color(0xFFDFE8E0),
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Text(
-                                category,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  color: isSelected ? Colors.white : const Color(0xFF4A5C52),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 6. Lista de Cards de Aulas Estilo Foto Autêntica
-                  if (_filteredVideos.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: Text('Nenhuma aula encontrada para esta busca.', style: TextStyle(color: Color(0xFF718078))),
-                      ),
-                    )
-                  else
-                    ..._filteredVideos.map((video) => _buildCleanVideoCard(video)),
-
-                  const SizedBox(height: 30),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return PopScope(
+      canPop: _view == _View.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _go(_View.home, forward: false);
+      },
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(child: FlowSwitcher(stepKey: '$_view$_category', forward: _forward, child: _build())),
       ),
     );
   }
 
-  // Card Hero "CONTINUE APRENDENDO" com foto da colina e botão amarelo
-  Widget _buildHeroContinueLearningCard() {
-    return Container(
-      height: 225,
-      decoration: BoxDecoration(
-        color: const Color(0xFF123524),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF123524).withValues(alpha: 0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+  Widget _build() {
+    switch (_view) {
+      case _View.home:
+        return _buildHome();
+      case _View.list:
+        final videos = mockTutorialVideos.where((v) => _matchesCategory(v, _category)).toList();
+        return FlowStepView(
+          activity: 'EDUTUR',
+          title: _category == 'Todos' ? 'Todas as aulas' : _category,
+          subtitle: 'Toque numa aula para assistir.',
+          answers: [FlowAnswer('Tema', _category == 'Todos' ? 'Todos' : _category, onEdit: () => _go(_View.home, forward: false))],
+          onBack: () => _go(_View.home, forward: false),
+          children: videos.isEmpty
+              ? [
+                  StatusView(
+                    inline: true,
+                    icon: Icons.video_library_outlined,
+                    color: RaizTurTheme.textMuted,
+                    title: 'Ainda não tem aulas deste tema',
+                    actions: [PrimaryButton(label: 'Ver todas as aulas', onPressed: () => setState(() => _category = 'Todos'))],
+                  ),
+                ]
+              : videos.map(_videoCard).toList(),
+        );
+      case _View.search:
+        final results = mockTutorialVideos.where(_matchesQuery).toList();
+        return FlowStepView(
+          activity: 'EDUTUR',
+          title: 'Procurar uma aula',
+          onBack: () => _go(_View.home, forward: false),
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v),
+              style: const TextStyle(fontSize: 17),
+              decoration: InputDecoration(
+                hintText: 'Ex.: Instagram, café, reforma',
+                prefixIcon: const Icon(Icons.search_rounded, size: 26),
+                filled: true,
+                fillColor: const Color(0xFFF6F9F7),
+                contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_query.trim().isEmpty)
+              const HelpTip('Digite uma palavra para procurar.', icon: Icons.keyboard_outlined)
+            else if (results.isEmpty)
+              const HelpTip('Nenhuma aula encontrada para esta busca. Tente outra palavra.', icon: Icons.search_off_rounded)
+            else
+              ...results.map(_videoCard),
+          ],
+        );
+    }
+  }
+
+  Widget _buildHome() {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        AppHomeHeader(onAccount: () => AuthModal.show(context)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Aulas para o seu negócio', style: FlowText.title),
+              const SizedBox(height: 6),
+              const Text('O que você quer aprender?', style: FlowText.subtitle),
+              const SizedBox(height: 18),
+              if (mockTutorialVideos.isNotEmpty)
+                ChoiceCard(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: 'Continuar de onde parei',
+                  description: 'Gestão de reservas sem complicação • Módulo 3 de 5',
+                  badge: '60%',
+                  onTap: () => VideoPlayerDialog.show(context, mockTutorialVideos.first),
+                ),
+              ..._categories.map((c) {
+                final n = mockTutorialVideos.where((v) => _matchesCategory(v, c.$1)).length;
+                return ChoiceCard(
+                  icon: c.$3,
+                  title: c.$1,
+                  description: c.$2,
+                  badge: n == 1 ? '1 aula' : '$n aulas',
+                  state: n == 0 ? ChoiceState.disabled : ChoiceState.normal,
+                  onTap: () {
+                    setState(() => _category = c.$1);
+                    _go(_View.list);
+                  },
+                );
+              }),
+              ChoiceCard(
+                icon: Icons.video_library_outlined,
+                title: 'Ver todas as aulas',
+                badge: '${mockTutorialVideos.length} aulas',
+                onTap: () {
+                  setState(() => _category = 'Todos');
+                  _go(_View.list);
+                },
+              ),
+              ChoiceCard(icon: Icons.search_rounded, title: 'Procurar uma aula', description: 'Digite um assunto', onTap: () => _go(_View.search)),
+            ],
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          children: [
-            // Imagem de paisagem rural autêntica na metade direita
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: 210,
-              child: Image.network(
-                'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=80',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(color: const Color(0xFF1B6A3C)),
-              ),
-            ),
-
-            // Gradiente verde escuro para fundir o texto com a foto
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFF123524),
-                      Color(0xFF123524),
-                      Colors.transparent,
-                    ],
-                    stops: [0.0, 0.52, 1.0],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                ),
-              ),
-            ),
-
-            // Botão Play Flutuante Translúcido sobre a foto
-            Positioned(
-              right: 28,
-              top: 65,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.5),
-                ),
-                child: const Center(
-                  child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
-
-            // Conteúdo textual
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Tag Dourada
-                  const Text(
-                    'CONTINUE APRENDENDO',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFFFFB511),
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Título da aula atual
-                  const SizedBox(
-                    width: 210,
-                    child: Text(
-                      'Gestão de reservas\nsem complicação',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -0.3,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Módulo
-                  const Text(
-                    'Módulo 3 de 5 • Organizando a rotina',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFFCBDACD),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  // Barra de Progresso Dourada
-                  SizedBox(
-                    width: 140,
-                    height: 4,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: const LinearProgressIndicator(
-                        value: 0.60,
-                        backgroundColor: Color(0xFF234B36),
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFFB511)),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Botão Amarelo "Continuar aula"
-                  InkWell(
-                    onTap: () {
-                      if (mockTutorialVideos.isNotEmpty) {
-                        VideoPlayerDialog.show(context, mockTutorialVideos.first);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFB511),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.play_circle_outline_rounded, size: 16, color: Color(0xFF133625)),
-                          SizedBox(width: 6),
-                          Text(
-                            'Continuar aula',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF133625),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
-      ),
+      ],
     );
   }
 
-  // Card de Aula com Fotografia Rústica Autêntica, Badge Amarelo e Ícone Central
-  Widget _buildCleanVideoCard(TutorialVideo video) {
-    // Escolhe foto de arquitetura rústica, chalé ou quarto biofílico
+  Widget _videoCard(TutorialVideo video) {
+    // Mesmas fotos usadas antes nos cards de aula
     final imageUrl = video.id == 'vid_1'
         ? 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80'
         : 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=700&q=80';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFDFE8E0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Banner com Foto Real + Tag "MAIS ASSISTIDA" + Botão Play Circular
-          GestureDetector(
-            onTap: () => VideoPlayerDialog.show(context, video),
-            child: Container(
-              height: 175,
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
-              ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: RaizTurTheme.borderMedium, width: 1.2)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => VideoPlayerDialog.show(context, video),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 160,
+                width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: video.thumbnailGradientStart,
-                      ),
-                    ),
-
-                    // Gradiente suave
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.black.withValues(alpha: 0.3),
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.5),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
-                    ),
-
-                    // Tag Superior Esquerda: "MAIS ASSISTIDA" ou Categoria
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFB511),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          video.id == 'vid_1' ? 'MAIS ASSISTIDA' : video.category.toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF133625),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Duração no canto inferior direito
-                    Positioned(
-                      bottom: 10,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          video.duration,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Botão Play Circular Branco no Centro
+                    Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: video.thumbnailGradientStart)),
                     Center(
                       child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          shape: BoxShape.circle,
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black26,
-                              blurRadius: 8,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.play_arrow_rounded,
-                            color: Color(0xFF105B2C),
-                            size: 30,
-                          ),
-                        ),
+                        width: 60,
+                        height: 60,
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        child: const Icon(Icons.play_arrow_rounded, color: RaizTurTheme.forestGreen, size: 38),
+                      ),
+                    ),
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(8)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.schedule_rounded, color: Colors.white, size: 16),
+                          const SizedBox(width: 4),
+                          Text(video.duration, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                        ]),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-
-          // Informações da Aula (Limpo, sem excesso de texto)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        video.title,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF133625),
-                          letterSpacing: -0.3,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${video.channelName} • ${video.views}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF105B2C),
-                        ),
-                      ),
-                    ],
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(video.title, style: FlowText.cardTitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 4),
+                    Text('${video.channelName} • ${video.views}', style: FlowText.cardText),
+                    const SizedBox(height: 10),
+                    const Row(children: [
+                      Icon(Icons.play_circle_outline_rounded, color: RaizTurTheme.forestGreen, size: 22),
+                      SizedBox(width: 6),
+                      Text('Assistir aula', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
+                    ]),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => VideoPlayerDialog.show(context, video),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5EE),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF105B2C)),
-                        SizedBox(width: 3),
-                        Text(
-                          'Assistir',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF105B2C),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

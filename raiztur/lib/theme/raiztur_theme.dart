@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/credit_application.dart';
-import '../widgets/credit_tracking_modal.dart';
+import '../screens/credit_tracking_page.dart';
 
 class RaizTurTheme {
   // Paleta de cores extraída fielmente do Figma (Page content.svg e Main navigation.svg)
@@ -393,7 +393,7 @@ class RaizTurTheme {
                                         child: ElevatedButton.icon(
                                           onPressed: () {
                                             Navigator.pop(dialogCtx);
-                                            CreditTrackingModal.show(context);
+                                            CreditTrackingPage.open(context);
                                           },
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: const Color(0xFF105B2C),

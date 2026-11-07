@@ -6,14 +6,13 @@ import 'package:image_picker/image_picker.dart';
 
 import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/simulation_bottom_sheet.dart';
+import '../widgets/flow_ui.dart';
+import 'credit_request_page.dart';
 
-/// Formatador de Produto Turístico com IA.
-///
-/// O produtor conta sobre o negócio, mostra a propriedade em fotos e vídeos,
-/// escolhe uma ideia de produto e vê como cada espaço ficaria, com a
-/// infraestrutura a investir e o atalho para simular crédito.
-enum _Step { profile, media, analyzing, concepts, visualizing, result }
+/// Produto IA — formatador de produto turístico, uma pergunta por tela:
+/// o que produz → visitantes → tempo → investimento → cidade →
+/// fotos e vídeos por área → ideias da IA → como fica + investimento.
+enum _Step { produce, visitors, time, invest, city, area, capture, analyzing, concepts, visualizing, result }
 
 class TourismProductBuilderScreen extends StatefulWidget {
   /// Abre direto num produto já analisado (ideias) ou visualizado (resultado).
@@ -37,9 +36,10 @@ class _MediaItem {
 }
 
 class _TourismProductBuilderScreenState extends State<TourismProductBuilderScreen> {
-  _Step _step = _Step.profile;
+  _Step _step = _Step.produce;
+  bool _forward = true;
 
-  // Passo 1: Seu negócio
+  // Seu negócio
   final Set<String> _produces = {};
   final TextEditingController _otherCtrl = TextEditingController();
   final TextEditingController _cityCtrl = TextEditingController();
@@ -47,35 +47,73 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   String _time = '';
   String _invest = '';
 
-  // Passo 2: Mostre a propriedade
+  // Mostre a propriedade
   final ImagePicker _picker = ImagePicker();
-  String _area = 'Varanda';
+  String _area = '';
   final List<_MediaItem> _media = [];
 
   // Resultado
   Map<String, dynamic>? _product;
   String? _error;
+  _Step? _errorRetryStep;
+  String? _lastConceptId;
   Timer? _tipTimer;
   int _tipIndex = 0;
 
+  static const _totalSteps = 8;
+
   static const _produceOptions = [
-    'Queijo', 'Doce caseiro', 'Café', 'Cachaça', 'Rapadura / farinha', 'Horta e pomar',
-    'Gado / ordenha', 'Artesanato', 'Comida caseira', 'Cavalos', 'Trilha / mata', 'Rio / cachoeira',
+    ('Queijo', Icons.local_pizza_outlined),
+    ('Doce caseiro', Icons.cake_outlined),
+    ('Café', Icons.coffee_outlined),
+    ('Cachaça', Icons.liquor_outlined),
+    ('Rapadura / farinha', Icons.grain_outlined),
+    ('Horta e pomar', Icons.yard_outlined),
+    ('Gado / ordenha', Icons.agriculture_outlined),
+    ('Artesanato', Icons.palette_outlined),
+    ('Comida caseira', Icons.restaurant_outlined),
+    ('Cavalos', Icons.bedroom_baby_outlined),
+    ('Trilha / mata', Icons.forest_outlined),
+    ('Rio / cachoeira', Icons.water_outlined),
+  ];
+  static const _visitorOptions = [
+    ('Ainda não', 'Nunca recebi visitantes', Icons.do_not_disturb_on_outlined),
+    ('Às vezes, conhecidos', 'Parentes e amigos de vez em quando', Icons.people_outline_rounded),
+    ('Já recebo turistas', 'Já cobro de quem vem visitar', Icons.luggage_outlined),
+  ];
+  static const _timeOptions = [
+    ('Fins de semana', 'Sábado e domingo', Icons.weekend_outlined),
+    ('Alguns dias da semana', 'Dois ou três dias', Icons.date_range_outlined),
+    ('Todos os dias', 'Posso receber sempre', Icons.calendar_month_outlined),
+  ];
+  static const _investOptions = [
+    ('Até R\$ 10 mil', 'Começar com pouco', Icons.savings_outlined),
+    ('R\$ 10 a 50 mil', 'Algumas melhorias', Icons.payments_outlined),
+    ('R\$ 50 a 150 mil', 'Uma estrutura mais completa', Icons.account_balance_wallet_outlined),
+    ('Preciso de crédito', 'Ainda não tenho o dinheiro', Icons.credit_card_rounded),
   ];
   static const _areaOptions = [
-    'Varanda', 'Cozinha', 'Quintal', 'Pomar / horta', 'Curral', 'Galpão',
-    'Quarto', 'Mata / trilha', 'Rio / cachoeira', 'Entrada',
+    ('Varanda', Icons.deck_outlined),
+    ('Cozinha', Icons.kitchen_outlined),
+    ('Quintal', Icons.grass_outlined),
+    ('Pomar / horta', Icons.yard_outlined),
+    ('Curral', Icons.agriculture_outlined),
+    ('Galpão', Icons.warehouse_outlined),
+    ('Quarto', Icons.bed_outlined),
+    ('Mata / trilha', Icons.forest_outlined),
+    ('Rio / cachoeira', Icons.water_outlined),
+    ('Entrada', Icons.signpost_outlined),
   ];
   static const _analyzeTips = [
     'Olhando cada foto e vídeo da propriedade...',
-    'Identificando os espaços que podem receber visitantes...',
-    'Procurando o que você produz e que vira experiência...',
+    'Achando os lugares que podem receber visitantes...',
+    'Vendo o que você produz e que vira passeio...',
     'Montando ideias de produto com a cara do Cerrado...',
   ];
   static const _visualizeTips = [
-    'Imaginando como cada espaço fica pronto...',
-    'Listando o que é essencial para começar a vender...',
-    'Estimando os custos com materiais da região...',
+    'Imaginando como cada lugar fica pronto...',
+    'Separando o que é essencial para começar...',
+    'Calculando os custos com materiais da região...',
     'Preparando o antes e depois...',
   ];
 
@@ -98,10 +136,37 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   }
 
   // -----------------------------------------------------------
-  // Ações
+  // Navegação
   // -----------------------------------------------------------
 
-  bool get _profileReady => (_produces.isNotEmpty || _otherCtrl.text.trim().isNotEmpty) && _visitors.isNotEmpty && _time.isNotEmpty && _invest.isNotEmpty;
+  void _go(_Step s, {bool forward = true}) => setState(() {
+        _forward = forward;
+        _step = s;
+        _error = null;
+      });
+
+  void _back() {
+    const order = [_Step.produce, _Step.visitors, _Step.time, _Step.invest, _Step.city, _Step.area, _Step.capture];
+    if (_step == _Step.concepts) return _go(_Step.capture, forward: false);
+    if (_step == _Step.result) return _go(_Step.concepts, forward: false);
+    final i = order.indexOf(_step);
+    if (i > 0) _go(order[i - 1], forward: false);
+  }
+
+  List<FlowAnswer> _answersUntil(_Step s) {
+    final produces = [..._produces, if (_otherCtrl.text.trim().isNotEmpty) _otherCtrl.text.trim()];
+    return [
+      if (s.index > _Step.produce.index && produces.isNotEmpty) FlowAnswer('Produz', produces.join(', '), onEdit: () => _go(_Step.produce, forward: false)),
+      if (s.index > _Step.visitors.index && _visitors.isNotEmpty) FlowAnswer('Visitantes', _visitors, onEdit: () => _go(_Step.visitors, forward: false)),
+      if (s.index > _Step.time.index && _time.isNotEmpty) FlowAnswer('Tempo', _time, onEdit: () => _go(_Step.time, forward: false)),
+      if (s.index > _Step.invest.index && _invest.isNotEmpty) FlowAnswer('Investimento', _invest, onEdit: () => _go(_Step.invest, forward: false)),
+      if (s.index > _Step.city.index && _cityCtrl.text.trim().isNotEmpty) FlowAnswer('Cidade', _cityCtrl.text.trim(), onEdit: () => _go(_Step.city, forward: false)),
+    ];
+  }
+
+  // -----------------------------------------------------------
+  // Ações
+  // -----------------------------------------------------------
 
   List<_MediaItem> get _uploaded => _media.where((m) => m.mediaId != null).toList();
 
@@ -131,16 +196,22 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     final mime = file.mimeType ?? _guessMime(file.name, video);
     final item = _MediaItem(area: _area, isVideo: video || mime.startsWith('video/'), previewBytes: video ? null : bytes);
     setState(() => _media.add(item));
+    await _upload(item, bytes, mime);
+  }
 
+  Future<void> _upload(_MediaItem item, Uint8List bytes, String mime) async {
     try {
       final res = await ApiService.uploadMedia(bytes, mime);
+      if (!mounted) return;
       setState(() {
         item.mediaId = res['id'];
         item.uploading = false;
+        item.error = null;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        item.error = e.toString();
+        item.error = 'Não enviou. Confira a internet e tente de novo.';
         item.uploading = false;
       });
     }
@@ -163,10 +234,7 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   }
 
   Future<void> _analyze() async {
-    setState(() {
-      _step = _Step.analyzing;
-      _error = null;
-    });
+    _go(_Step.analyzing);
     _startTips();
     try {
       final profile = {
@@ -179,14 +247,14 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
       final media = _uploaded.map((m) => {'mediaId': m.mediaId, 'area': m.area}).toList();
       final created = await ApiService.createTourismProduct(profile: profile, media: media);
       final analyzed = await ApiService.analyzeTourismProduct(created['id']);
-      setState(() {
-        _product = analyzed;
-        _step = _Step.concepts;
-      });
+      if (!mounted) return;
+      setState(() => _product = analyzed);
+      _go(_Step.concepts);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
-        _step = _Step.media;
+        _errorRetryStep = _Step.analyzing;
       });
     } finally {
       _tipTimer?.cancel();
@@ -194,21 +262,19 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   }
 
   Future<void> _visualize(String conceptId) async {
-    setState(() {
-      _step = _Step.visualizing;
-      _error = null;
-    });
+    _lastConceptId = conceptId;
+    _go(_Step.visualizing);
     _startTips();
     try {
       final res = await ApiService.visualizeTourismProduct(_product!['id'], conceptId);
-      setState(() {
-        _product = res;
-        _step = _Step.result;
-      });
+      if (!mounted) return;
+      setState(() => _product = res);
+      _go(_Step.result);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
-        _step = _Step.concepts;
+        _errorRetryStep = _Step.visualizing;
       });
     } finally {
       _tipTimer?.cancel();
@@ -218,19 +284,19 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   Future<void> _simulateCredit(double amount) async {
     final offers = await ApiService.fetchCreditOffers();
     if (!mounted || offers.isEmpty) return;
-    SimulationBottomSheet.show(context, offers.first, initialAmount: amount);
+    CreditRequestPage.open(context, offers.first, initialAmount: amount);
   }
 
   void _restart() {
     setState(() {
-      _step = _Step.profile;
       _media.clear();
       _product = null;
-      _error = null;
+      _area = '';
     });
+    _go(_Step.produce, forward: false);
   }
 
-  void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  void _toast(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg, style: const TextStyle(fontSize: 15))));
 
   // -----------------------------------------------------------
   // Layout
@@ -240,221 +306,270 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: RaizTurTheme.background,
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: KeyedSubtree(key: ValueKey(_step), child: _buildStep()),
-        ),
-      ),
+      body: SafeArea(child: FlowSwitcher(stepKey: '$_step${_error != null}', forward: _forward, child: _buildStep())),
     );
   }
 
   Widget _buildStep() {
+    // Erro na IA: tela própria com tentar de novo / voltar
+    if (_error != null && (_step == _Step.analyzing || _step == _Step.visualizing)) {
+      return StatusView.error(
+        message: _error!,
+        onRetry: () => _errorRetryStep == _Step.visualizing ? _visualize(_lastConceptId!) : _analyze(),
+        onBack: () => _go(_errorRetryStep == _Step.visualizing ? _Step.concepts : _Step.capture, forward: false),
+      );
+    }
+
+    const activity = 'PRODUTO IA';
     switch (_step) {
-      case _Step.profile:
-        return _buildProfile();
-      case _Step.media:
-        return _buildMedia();
+      case _Step.produce:
+        final hasAny = _produces.isNotEmpty || _otherCtrl.text.trim().isNotEmpty;
+        return FlowStepView(
+          activity: activity,
+          step: 1,
+          totalSteps: _totalSteps,
+          title: 'O que você produz ou tem na propriedade?',
+          subtitle: 'Pode marcar mais de um. A IA usa isso para criar passeios com a sua cara.',
+          primaryLabel: 'Continuar',
+          onPrimary: hasAny ? () => _go(_Step.visitors) : null,
+          children: [
+            ..._produceOptions.map((o) => ChoiceCard(
+                  icon: o.$2,
+                  title: o.$1,
+                  multi: true,
+                  state: _produces.contains(o.$1) ? ChoiceState.selected : ChoiceState.normal,
+                  onTap: () => setState(() => _produces.contains(o.$1) ? _produces.remove(o.$1) : _produces.add(o.$1)),
+                )),
+            const SizedBox(height: 4),
+            const Text('Outra coisa?', style: FlowText.cardTitle),
+            const SizedBox(height: 8),
+            _BigInput(controller: _otherCtrl, hint: 'Ex.: festa de folia, pamonha', onChanged: (_) => setState(() {})),
+          ],
+        );
+
+      case _Step.visitors:
+        return _singleChoice(
+          step: 2,
+          title: 'Você já recebe visitantes?',
+          options: _visitorOptions,
+          value: _visitors,
+          onSelect: (v) => _visitors = v,
+          next: _Step.time,
+        );
+
+      case _Step.time:
+        return _singleChoice(
+          step: 3,
+          title: 'Quando você pode receber visitantes?',
+          options: _timeOptions,
+          value: _time,
+          onSelect: (v) => _time = v,
+          next: _Step.invest,
+        );
+
+      case _Step.invest:
+        return _singleChoice(
+          step: 4,
+          title: 'Quanto pode investir para começar?',
+          subtitle: 'Se não tiver o dinheiro, o app mostra as linhas de crédito no final.',
+          options: _investOptions,
+          value: _invest,
+          onSelect: (v) => _invest = v,
+          next: _Step.city,
+        );
+
+      case _Step.city:
+        return FlowStepView(
+          activity: activity,
+          step: 5,
+          totalSteps: _totalSteps,
+          title: 'Em que cidade fica a propriedade?',
+          subtitle: 'Ajuda a IA a estimar preços da sua região. Se preferir, pule.',
+          answers: _answersUntil(_Step.city),
+          onBack: _back,
+          primaryLabel: _cityCtrl.text.trim().isEmpty ? 'Pular esta pergunta' : 'Continuar',
+          onPrimary: () => _go(_Step.area),
+          children: [_BigInput(controller: _cityCtrl, hint: 'Ex.: Pirenópolis - GO', onChanged: (_) => setState(() {}))],
+        );
+
+      case _Step.area:
+        final countByArea = <String, int>{};
+        for (final m in _uploaded) {
+          countByArea[m.area] = (countByArea[m.area] ?? 0) + 1;
+        }
+        return FlowStepView(
+          activity: activity,
+          step: 6,
+          totalSteps: _totalSteps,
+          title: _uploaded.isEmpty ? 'Qual lugar da propriedade você vai mostrar?' : 'Quer mostrar outro lugar?',
+          subtitle: 'Escolha um lugar. Depois você tira foto ou grava um vídeo curto dele.',
+          answers: _answersUntil(_Step.area),
+          onBack: _back,
+          primaryLabel: _uploaded.isEmpty ? null : 'Pronto, analisar com IA',
+          primaryIcon: Icons.auto_awesome_rounded,
+          onPrimary: _uploaded.isEmpty || _media.any((m) => m.uploading) ? null : _analyze,
+          children: [
+            ..._areaOptions.map((a) {
+              final n = countByArea[a.$1] ?? 0;
+              return ChoiceCard(
+                icon: a.$2,
+                title: a.$1,
+                badge: n == 0 ? null : (n == 1 ? '1 enviado' : '$n enviados'),
+                state: n > 0 ? ChoiceState.done : ChoiceState.normal,
+                onTap: () {
+                  setState(() => _area = a.$1);
+                  _go(_Step.capture);
+                },
+              );
+            }),
+          ],
+        );
+
+      case _Step.capture:
+        final areaItems = _media.where((m) => m.area == _area).toList();
+        final uploading = _media.any((m) => m.uploading);
+        return FlowStepView(
+          activity: activity,
+          step: 6,
+          totalSteps: _totalSteps,
+          title: 'Mostre: $_area',
+          subtitle: 'Tire uma foto ou grave um vídeo de até 30 segundos.',
+          answers: [
+            ..._answersUntil(_Step.area),
+            FlowAnswer('Lugar', _area, onEdit: () => _go(_Step.area, forward: false)),
+          ],
+          onBack: () => _go(_Step.area, forward: false),
+          primaryLabel: uploading ? 'Enviando...' : (_uploaded.isEmpty ? 'Envie pelo menos 1 foto ou vídeo' : 'Pronto, analisar com IA'),
+          primaryIcon: Icons.auto_awesome_rounded,
+          onPrimary: uploading || _uploaded.isEmpty ? null : _analyze,
+          children: [
+            ChoiceCard(icon: Icons.photo_camera_rounded, title: 'Tirar foto', description: 'Abre a câmera do celular', onTap: () => _pick(video: false, source: ImageSource.camera)),
+            ChoiceCard(icon: Icons.videocam_rounded, title: 'Gravar vídeo', description: 'Até 30 segundos', onTap: () => _pick(video: true, source: ImageSource.camera)),
+            ChoiceCard(icon: Icons.photo_library_outlined, title: 'Escolher foto da galeria', onTap: () => _pick(video: false, source: ImageSource.gallery)),
+            ChoiceCard(icon: Icons.video_library_outlined, title: 'Escolher vídeo da galeria', onTap: () => _pick(video: true, source: ImageSource.gallery)),
+            if (areaItems.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Enviados deste lugar (${areaItems.where((m) => m.mediaId != null).length})', style: FlowText.cardTitle),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                children: areaItems.map(_buildMediaTile).toList(),
+              ),
+            ],
+            const SizedBox(height: 8),
+            SecondaryButton(label: 'Mostrar outro lugar', icon: Icons.add_location_alt_outlined, onPressed: () => _go(_Step.area, forward: false)),
+            const SizedBox(height: 12),
+            const HelpTip('Dica: mostre onde o visitante vai ficar e o que você produz. Fotos de dia, com boa luz, ajudam a IA.'),
+          ],
+        );
+
       case _Step.analyzing:
         return _buildLoading('Analisando sua propriedade', _analyzeTips);
+
       case _Step.concepts:
         return _buildConcepts();
+
       case _Step.visualizing:
-        return _buildLoading('Formatando o produto', _visualizeTips);
+        return _buildLoading('Montando o seu produto', _visualizeTips);
+
       case _Step.result:
         return _buildResult();
     }
   }
 
-  Widget _page({required int stepNumber, required String title, required String subtitle, required List<Widget> children, Widget? bottom, VoidCallback? onBack}) {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            children: [
-              Row(
-                children: [
-                  if (onBack != null)
-                    IconButton(
-                      onPressed: onBack,
-                      icon: const Icon(Icons.arrow_back_rounded, color: RaizTurTheme.darkForest),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  Flexible(
-                    child: Text(
-                      'PRODUTO IA • PASSO $stepNumber DE 4',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: RaizTurTheme.forestGreen),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(title, style: const TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
-              const SizedBox(height: 6),
-              Text(subtitle, style: const TextStyle(fontSize: 13.5, height: 1.4, color: RaizTurTheme.textMuted)),
-              const SizedBox(height: 14),
-              _StepBar(current: stepNumber),
-              const SizedBox(height: 18),
-              if (_error != null) _ErrorBanner(message: _error!),
-              ...children,
-            ],
-          ),
-        ),
-        if (bottom != null)
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: RaizTurTheme.borderLight))),
-            child: bottom,
-          ),
-      ],
-    );
-  }
-
-  // Passo 1 ---------------------------------------------------
-
-  Widget _buildProfile() {
-    return _page(
-      stepNumber: 1,
-      title: 'Vamos formatar seu produto turístico',
-      subtitle: 'Conte um pouco do seu negócio. Depois você mostra a propriedade e a IA monta ideias de experiência com o que você já tem.',
-      children: [
-        const _Label('O que você produz ou tem na propriedade?'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _produceOptions
-              .map((o) => _Choice(
-                    label: o,
-                    selected: _produces.contains(o),
-                    onTap: () => setState(() => _produces.contains(o) ? _produces.remove(o) : _produces.add(o)),
-                  ))
-              .toList(),
-        ),
-        const SizedBox(height: 10),
-        _Input(controller: _otherCtrl, hint: 'Outra coisa? (ex.: festa de folia, pamonha)', onChanged: (_) => setState(() {})),
-        const SizedBox(height: 22),
-        const _Label('Você já recebe visitantes?'),
-        _singleChoice(['Ainda não', 'Às vezes, conhecidos', 'Já recebo turistas'], _visitors, (v) => _visitors = v),
-        const SizedBox(height: 22),
-        const _Label('Quanto tempo você tem para receber?'),
-        _singleChoice(['Fins de semana', 'Alguns dias da semana', 'Todos os dias'], _time, (v) => _time = v),
-        const SizedBox(height: 22),
-        const _Label('Quanto pode investir para começar?'),
-        _singleChoice(['Até R\$ 10 mil', 'R\$ 10 a 50 mil', 'R\$ 50 a 150 mil', 'Preciso de crédito'], _invest, (v) => _invest = v),
-        const SizedBox(height: 22),
-        const _Label('Cidade (opcional)'),
-        _Input(controller: _cityCtrl, hint: 'ex.: Pirenópolis - GO'),
-      ],
-      bottom: _PrimaryButton(
-        label: 'Continuar',
-        icon: Icons.arrow_forward_rounded,
-        onPressed: _profileReady ? () => setState(() => _step = _Step.media) : null,
-      ),
-    );
-  }
-
-  Widget _singleChoice(List<String> options, String value, void Function(String) onSelect) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((o) => _Choice(label: o, selected: value == o, onTap: () => setState(() => onSelect(o)))).toList(),
-    );
-  }
-
-  // Passo 2 ---------------------------------------------------
-
-  Widget _buildMedia() {
-    final uploading = _media.any((m) => m.uploading);
-    return _page(
-      stepNumber: 2,
-      title: 'Mostre sua propriedade',
-      subtitle: 'Escolha a área e tire fotos ou grave vídeos curtos (até 30 s). Quanto mais espaços você mostrar, melhores as ideias.',
-      onBack: () => setState(() => _step = _Step.profile),
-      children: [
-        const _Label('Qual área você vai mostrar agora?'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _areaOptions.map((a) => _Choice(label: a, selected: _area == a, onTap: () => setState(() => _area = a))).toList(),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: _CaptureButton(icon: Icons.photo_camera_rounded, label: 'Tirar foto', onTap: () => _pick(video: false, source: ImageSource.camera))),
-            const SizedBox(width: 10),
-            Expanded(child: _CaptureButton(icon: Icons.videocam_rounded, label: 'Gravar vídeo', onTap: () => _pick(video: true, source: ImageSource.camera))),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _CaptureButton(icon: Icons.photo_library_outlined, label: 'Foto da galeria', outlined: true, onTap: () => _pick(video: false, source: ImageSource.gallery))),
-            const SizedBox(width: 10),
-            Expanded(child: _CaptureButton(icon: Icons.video_library_outlined, label: 'Vídeo da galeria', outlined: true, onTap: () => _pick(video: true, source: ImageSource.gallery))),
-          ],
-        ),
-        const SizedBox(height: 20),
-        if (_media.isEmpty)
-          const _InfoCard(
-            icon: Icons.tips_and_updates_outlined,
-            text: 'Dica: mostre os lugares onde o visitante vai ficar (varanda, cozinha, quintal) e o que você produz (queijaria, horta, curral).',
-          )
-        else ...[
-          _Label('Enviados (${_uploaded.length}/${_media.length})'),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            children: _media.map(_buildMediaTile).toList(),
-          ),
-        ],
-      ],
-      bottom: _PrimaryButton(
-        label: uploading ? 'Enviando arquivos...' : 'Analisar com IA',
-        icon: Icons.auto_awesome_rounded,
-        onPressed: !uploading && _uploaded.isNotEmpty ? _analyze : null,
-      ),
+  Widget _singleChoice({
+    required int step,
+    required String title,
+    String? subtitle,
+    required List<(String, String, IconData)> options,
+    required String value,
+    required void Function(String) onSelect,
+    required _Step next,
+  }) {
+    return FlowStepView(
+      activity: 'PRODUTO IA',
+      step: step,
+      totalSteps: _totalSteps,
+      title: title,
+      subtitle: subtitle,
+      answers: _answersUntil(_step),
+      onBack: _back,
+      children: options
+          .map((o) => ChoiceCard(
+                icon: o.$3,
+                title: o.$1,
+                description: o.$2,
+                state: value == o.$1 ? ChoiceState.selected : ChoiceState.normal,
+                onTap: () {
+                  setState(() => onSelect(o.$1));
+                  _go(next);
+                },
+              ))
+          .toList(),
     );
   }
 
   Widget _buildMediaTile(_MediaItem m) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (m.previewBytes != null)
             Image.memory(m.previewBytes!, fit: BoxFit.cover)
           else
-            Container(color: RaizTurTheme.cardDark, child: const Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 34)),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              color: Colors.black54,
-              child: Text(m.area, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+            Container(
+              color: RaizTurTheme.cardDark,
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 40),
+                  SizedBox(height: 4),
+                  Text('Vídeo', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
-          ),
-          if (m.uploading) Container(color: Colors.white54, child: const Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
+          if (m.uploading)
+            Container(
+              color: Colors.white70,
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(strokeWidth: 3),
+                  SizedBox(height: 8),
+                  Text('Enviando...', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          if (!m.uploading && m.mediaId != null)
+            const Positioned(
+              left: 6,
+              top: 6,
+              child: Chip(
+                avatar: Icon(Icons.check_circle_rounded, color: RaizTurTheme.forestGreen, size: 18),
+                label: Text('Enviado', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                visualDensity: VisualDensity.compact,
+                backgroundColor: Colors.white,
+              ),
+            ),
           if (m.error != null)
             Container(
-              color: Colors.red.withValues(alpha: 0.75),
-              padding: const EdgeInsets.all(6),
-              child: Center(child: Text(m.error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 10))),
+              color: const Color(0xEEB3261E),
+              padding: const EdgeInsets.all(8),
+              child: Center(child: Text(m.error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
             ),
           Positioned(
-            top: 2,
-            right: 2,
-            child: InkWell(
-              onTap: () => setState(() => _media.remove(m)),
-              child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close_rounded, size: 14, color: Colors.white)),
+            top: 4,
+            right: 4,
+            child: IconButton.filled(
+              tooltip: 'Remover',
+              onPressed: () => setState(() => _media.remove(m)),
+              style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(44, 44)),
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
             ),
           ),
         ],
@@ -465,41 +580,10 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
   // Carregando ------------------------------------------------
 
   Widget _buildLoading(String title, List<String> tips) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: const BoxDecoration(color: RaizTurTheme.mintLight, shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome_rounded, color: RaizTurTheme.forestGreen, size: 36),
-            ),
-            const SizedBox(height: 22),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
-            const SizedBox(height: 10),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: Text(
-                tips[_tipIndex % tips.length],
-                key: ValueKey(_tipIndex),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13.5, color: RaizTurTheme.textMuted),
-              ),
-            ),
-            const SizedBox(height: 22),
-            const SizedBox(width: 180, child: LinearProgressIndicator(minHeight: 4, color: RaizTurTheme.forestGreen, backgroundColor: RaizTurTheme.mintLight)),
-            const SizedBox(height: 14),
-            const Text('Isso pode levar até 1 minuto.', style: TextStyle(fontSize: 12, color: RaizTurTheme.textMuted)),
-          ],
-        ),
-      ),
-    );
+    return StatusView.loading(title: title, message: '${tips[_tipIndex % tips.length]}\n\nIsso pode levar até 1 minuto.');
   }
 
-  // Passo 3 ---------------------------------------------------
+  // Ideias ----------------------------------------------------
 
   Widget _buildConcepts() {
     final a = (_product?['analysis'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -508,34 +592,59 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     final production = (a['associatedProduction'] as List?) ?? [];
     final concepts = (a['concepts'] as List?) ?? [];
 
-    return _page(
-      stepNumber: 3,
+    return FlowStepView(
+      activity: 'PRODUTO IA',
+      step: 7,
+      totalSteps: _totalSteps,
       title: 'Ideias de produto para você',
       subtitle: a['propertySummary']?.toString() ?? 'Veja o que a IA encontrou na sua propriedade.',
-      onBack: () => setState(() => _step = _Step.media),
+      onBack: _back,
       children: [
+        if (concepts.isEmpty)
+          StatusView(
+            inline: true,
+            icon: Icons.lightbulb_outline_rounded,
+            color: RaizTurTheme.textMuted,
+            title: 'A IA não achou ideias desta vez',
+            message: 'Tente mostrar mais lugares da propriedade, com fotos de dia.',
+            actions: [PrimaryButton(label: 'Mostrar mais lugares', icon: Icons.add_a_photo_outlined, onPressed: () => _go(_Step.area, forward: false))],
+          )
+        else ...[
+          const Text('Escolha uma ideia para ver como fica', style: FlowText.cardTitle),
+          const SizedBox(height: 10),
+          ...concepts.map((c) => _ConceptCard(concept: (c as Map).cast<String, dynamic>(), spaces: spaces, onChoose: () => _visualize(c['id'].toString()))),
+        ],
+        const SizedBox(height: 8),
         _MaturityCard(maturity: maturity),
-        const SizedBox(height: 16),
-        if (spaces.isNotEmpty) ...[
-          const _Label('Espaços encontrados'),
-          Wrap(spacing: 6, runSpacing: 6, children: spaces.map((s) => _Tag(icon: Icons.place_outlined, label: (s as Map)['name'].toString())).toList()),
-          const SizedBox(height: 14),
+        if (spaces.isNotEmpty || production.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          PlainCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (spaces.isNotEmpty) ...[
+                  const Text('Lugares que a IA encontrou', style: FlowText.cardTitle),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: spaces.map((s) => _Tag(icon: Icons.place_outlined, label: (s as Map)['name'].toString())).toList()),
+                  const SizedBox(height: 14),
+                ],
+                if (production.isNotEmpty) ...[
+                  const Text('O que você produz e vira passeio', style: FlowText.cardTitle),
+                  const SizedBox(height: 8),
+                  ...production.map((p) {
+                    final m = (p as Map).cast<String, dynamic>();
+                    return _BulletRow(icon: Icons.eco_outlined, title: m['name']?.toString() ?? '', text: m['howToUse']?.toString() ?? '');
+                  }),
+                ],
+              ],
+            ),
+          ),
         ],
-        if (production.isNotEmpty) ...[
-          const _Label('Produção que vira experiência'),
-          ...production.map((p) {
-            final m = (p as Map).cast<String, dynamic>();
-            return _BulletRow(icon: Icons.eco_outlined, title: m['name']?.toString() ?? '', text: m['howToUse']?.toString() ?? '');
-          }),
-          const SizedBox(height: 14),
-        ],
-        const _Label('Escolha uma ideia para ver como ficaria'),
-        ...concepts.map((c) => _ConceptCard(concept: (c as Map).cast<String, dynamic>(), spaces: spaces, onChoose: () => _visualize(c['id'].toString()))),
       ],
     );
   }
 
-  // Passo 4 ---------------------------------------------------
+  // Como fica -------------------------------------------------
 
   Widget _buildResult() {
     final a = (_product?['analysis'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -545,41 +654,53 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     final essMax = (vis['essentialMax'] as num?)?.toDouble() ?? 0;
     final missingImages = spaces.any((s) => s['afterMediaId'] == null);
 
-    return _page(
-      stepNumber: 4,
+    return FlowStepView(
+      activity: 'PRODUTO IA',
+      step: 8,
+      totalSteps: _totalSteps,
       title: concept['title']?.toString() ?? 'Seu produto formatado',
       subtitle: concept['pitch']?.toString() ?? '',
-      onBack: () => setState(() => _step = _Step.concepts),
+      answers: [FlowAnswer('Ideia escolhida', concept['title']?.toString() ?? '-', onEdit: () => _go(_Step.concepts, forward: false))],
+      onBack: _back,
+      primaryLabel: essMax > 0 ? 'Simular crédito de ${_money(essMax)}' : 'Simular crédito',
+      primaryIcon: Icons.account_balance_wallet_rounded,
+      onPrimary: () => _simulateCredit(essMax > 0 ? essMax : 20000),
       children: [
         _InvestmentCard(vis: vis),
         if (missingImages) ...[
-          const SizedBox(height: 12),
-          const _InfoCard(
-            icon: Icons.image_not_supported_outlined,
-            text: 'A imagem do "depois" não pôde ser gerada agora. Veja abaixo a descrição de como o espaço fica e o que investir.',
-          ),
+          const SizedBox(height: 4),
+          const HelpTip('A imagem de "depois" não pôde ser gerada agora. Abaixo está a descrição de como cada lugar fica e o que investir.', icon: Icons.image_not_supported_outlined),
         ],
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         ...spaces.map((s) => _SpaceResultCard(space: s.cast<String, dynamic>())),
         const SizedBox(height: 4),
-        Text(vis['notes']?.toString() ?? '', style: const TextStyle(fontSize: 12, height: 1.4, color: RaizTurTheme.textMuted)),
+        Text(vis['notes']?.toString() ?? '', style: FlowText.cardText),
         const SizedBox(height: 18),
-        OutlinedButton.icon(
-          onPressed: _restart,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Formatar outro produto'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: RaizTurTheme.forestGreen,
-            minimumSize: const Size.fromHeight(46),
-            side: const BorderSide(color: RaizTurTheme.borderMedium),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
+        SecondaryButton(label: 'Formatar outro produto', icon: Icons.refresh_rounded, onPressed: _restart),
       ],
-      bottom: _PrimaryButton(
-        label: essMax > 0 ? 'Simular crédito de ${_money(essMax)}' : 'Simular crédito',
-        icon: Icons.account_balance_wallet_rounded,
-        onPressed: () => _simulateCredit(essMax > 0 ? essMax : 20000),
+    );
+  }
+}
+
+class _BigInput extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String>? onChanged;
+  const _BigInput({required this.controller, required this.hint, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      style: const TextStyle(fontSize: 17),
+      decoration: InputDecoration(
+        hintText: hint,
+        filled: true,
+        fillColor: const Color(0xFFF6F9F7),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
       ),
     );
   }
@@ -605,193 +726,6 @@ String _range(num? min, num? max) {
   return '${_money(min ?? 0)} a ${_money(max)}';
 }
 
-class _StepBar extends StatelessWidget {
-  final int current;
-  const _StepBar({required this.current});
-
-  @override
-  Widget build(BuildContext context) {
-    const labels = ['Negócio', 'Propriedade', 'Ideias', 'Como fica'];
-    return Row(
-      children: List.generate(4, (i) {
-        final active = i + 1 <= current;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: i < 3 ? 6 : 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(height: 4, decoration: BoxDecoration(color: active ? RaizTurTheme.forestGreen : RaizTurTheme.borderLight, borderRadius: BorderRadius.circular(2))),
-                const SizedBox(height: 4),
-                Text(labels[i], style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: active ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted)),
-              ],
-            ),
-          ),
-        );
-      }),
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(text, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
-      );
-}
-
-class _Choice extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _Choice({required this.label, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? RaizTurTheme.forestGreen : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: selected ? RaizTurTheme.forestGreen : RaizTurTheme.borderMedium),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : RaizTurTheme.textDark)),
-        ),
-      ),
-    );
-  }
-}
-
-class _Input extends StatelessWidget {
-  final TextEditingController controller;
-  final String hint;
-  final ValueChanged<String>? onChanged;
-  const _Input({required this.controller, required this.hint, this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFFF7FAF8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: RaizTurTheme.borderLight)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: RaizTurTheme.borderLight)),
-      ),
-    );
-  }
-}
-
-class _PrimaryButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-  const _PrimaryButton({required this.label, required this.icon, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 19),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
-      style: FilledButton.styleFrom(
-        backgroundColor: RaizTurTheme.forestGreen,
-        disabledBackgroundColor: RaizTurTheme.borderLight,
-        minimumSize: const Size.fromHeight(50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-    );
-  }
-}
-
-class _CaptureButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool outlined;
-  const _CaptureButton({required this.icon, required this.label, required this.onTap, this.outlined = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: outlined ? Colors.white : RaizTurTheme.mintLight,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: outlined ? RaizTurTheme.borderMedium : RaizTurTheme.mintLight),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: outlined ? 11 : 16),
-          child: Column(
-            children: [
-              Icon(icon, color: RaizTurTheme.forestGreen, size: outlined ? 20 : 26),
-              const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _InfoCard({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: RaizTurTheme.amberLight, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: const Color(0xFF8A6500)),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFF5C4500)))),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-  const _ErrorBanner({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline_rounded, color: Color(0xFFB3261E), size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: const TextStyle(fontSize: 12.5, color: Color(0xFF8C1D18)))),
-        ],
-      ),
-    );
-  }
-}
-
 class _Tag extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -805,10 +739,10 @@ class _Tag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: RaizTurTheme.forestGreen),
+          Icon(icon, size: 17, color: RaizTurTheme.forestGreen),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RaizTurTheme.forestGreen)),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: RaizTurTheme.forestGreen)),
           ),
         ],
       ),
@@ -837,7 +771,7 @@ class _BulletRow extends StatelessWidget {
                 TextSpan(text: '$title  ', style: const TextStyle(fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
                 TextSpan(text: text, style: const TextStyle(color: RaizTurTheme.textMuted)),
               ]),
-              style: const TextStyle(fontSize: 13, height: 1.35),
+              style: const TextStyle(fontSize: 15.5, height: 1.35),
             ),
           ),
         ],
@@ -866,7 +800,7 @@ class _MaturityCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('SEU NEGÓCIO HOJE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.textMuted)),
+              const Text('SEU NEGÓCIO HOJE', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.textMuted)),
               const Spacer(),
               ...List.generate(3, (i) => Container(
                     width: 18,
@@ -877,9 +811,9 @@ class _MaturityCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(labels[level] ?? level, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
+          Text(labels[level] ?? level, style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
           const SizedBox(height: 4),
-          Text(maturity['summary']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.4, color: RaizTurTheme.textMuted)),
+          Text(maturity['summary']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textMuted)),
           if (strengths.isNotEmpty || gaps.isNotEmpty) const SizedBox(height: 12),
           ...strengths.map((s) => _check(Icons.check_circle_rounded, RaizTurTheme.forestGreen, s)),
           ...gaps.map((g) => _check(Icons.radio_button_unchecked_rounded, const Color(0xFFB07A00), g)),
@@ -895,7 +829,7 @@ class _MaturityCard extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 8),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.35, color: RaizTurTheme.textDark))),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35, color: RaizTurTheme.textDark))),
           ],
         ),
       );
@@ -922,11 +856,11 @@ class _ConceptCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text((concept['segment'] ?? '').toString().toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
+          Text((concept['segment'] ?? '').toString().toUpperCase(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
           const SizedBox(height: 4),
-          Text(concept['title']?.toString() ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
+          Text(concept['title']?.toString() ?? '', style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
           const SizedBox(height: 6),
-          Text(concept['pitch']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.4, color: RaizTurTheme.textMuted)),
+          Text(concept['pitch']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textMuted)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
@@ -944,7 +878,7 @@ class _ConceptCard extends StatelessWidget {
           if (spaceNames.isNotEmpty) _BulletRow(icon: Icons.place_outlined, title: 'Onde', text: spaceNames.join(', ')),
           ...wow.map((w) => _BulletRow(icon: Icons.auto_awesome_outlined, title: 'Momento uau', text: w)),
           const SizedBox(height: 4),
-          _PrimaryButton(label: 'Ver como ficaria', icon: Icons.visibility_outlined, onPressed: onChoose),
+          PrimaryButton(label: 'Escolher esta ideia', icon: Icons.visibility_outlined, onPressed: onChoose),
         ],
       ),
     );
@@ -963,11 +897,11 @@ class _InvestmentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('PARA COMEÇAR A VENDER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Colors.white70)),
+          const Text('PARA COMEÇAR A VENDER', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Colors.white70)),
           const SizedBox(height: 4),
           Text(_range(vis['essentialMin'], vis['essentialMax']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 10),
-          Text('Com todas as melhorias: ${_range(vis['totalMin'], vis['totalMax'])}', style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+          Text('Com todas as melhorias: ${_range(vis['totalMin'], vis['totalMax'])}', style: const TextStyle(fontSize: 15, color: Colors.white70)),
         ],
       ),
     );
@@ -1025,7 +959,7 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                    child: Text(s['name']?.toString() ?? '', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                    child: Text(s['name']?.toString() ?? '', style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w800)),
                   ),
                 ),
                 if (afterId != null)
@@ -1052,16 +986,16 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('COMO FICA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
+                const Text('COMO FICA', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
                 const SizedBox(height: 4),
-                Text(s['afterDescription']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.4, color: RaizTurTheme.textDark)),
+                Text(s['afterDescription']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textDark)),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Text('O QUE INVESTIR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
+                    const Text('O QUE INVESTIR', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(_range(s['subtotalMin'], s['subtotalMax']), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
+                      child: Text(_range(s['subtotalMin'], s['subtotalMax']), textAlign: TextAlign.right, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
                     ),
                   ],
                 ),
@@ -1081,7 +1015,7 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         decoration: BoxDecoration(color: active ? RaizTurTheme.forestGreen : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? Colors.white : RaizTurTheme.textDark)),
+        child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: active ? Colors.white : RaizTurTheme.textDark)),
       ),
     );
   }
@@ -1099,10 +1033,10 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text('${i['qty']} ${i['unit']} • ${i['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: RaizTurTheme.textDark)),
+                child: Text('${i['qty']} ${i['unit']} • ${i['name']}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: RaizTurTheme.textDark)),
               ),
               const SizedBox(width: 8),
-              Text(_range(i['costMin'], i['costMax']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
+              Text(_range(i['costMin'], i['costMax']), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
             ],
           ),
           const SizedBox(height: 6),
@@ -1112,10 +1046,10 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(color: essential ? RaizTurTheme.mintLight : RaizTurTheme.amberLight, borderRadius: BorderRadius.circular(6)),
-                child: Text(essential ? 'Essencial' : 'Pode vir depois', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: essential ? RaizTurTheme.forestGreen : const Color(0xFF8A6500))),
+                child: Text(essential ? 'Essencial' : 'Pode vir depois', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: essential ? RaizTurTheme.forestGreen : const Color(0xFF8A6500))),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(i['why']?.toString() ?? '', style: const TextStyle(fontSize: 12, height: 1.35, color: RaizTurTheme.textMuted))),
+              Expanded(child: Text(i['why']?.toString() ?? '', style: const TextStyle(fontSize: 14.5, height: 1.35, color: RaizTurTheme.textMuted))),
             ],
           ),
         ],

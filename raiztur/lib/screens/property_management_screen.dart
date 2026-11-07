@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../models/property_profile.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
-import '../widgets/credit_tracking_modal.dart';
+import '../widgets/flow_ui.dart';
 
+/// Aba Pousada: o que você quer fazer? → quartos, adicionar quarto,
+/// números da pousada, atividades ou trocar de propriedade.
 class PropertyManagementScreen extends StatefulWidget {
   const PropertyManagementScreen({super.key});
 
@@ -11,482 +14,347 @@ class PropertyManagementScreen extends StatefulWidget {
   State<PropertyManagementScreen> createState() => _PropertyManagementScreenState();
 }
 
+enum _View { home, rooms, addType, addName, addPrice, addAvailable, addReview, addDone, numbers, activities, switchProperty }
+
 class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
-  late List<PropertyProfile> _properties;
-  late int _selectedPropertyIndex;
+  late final List<PropertyProfile> _properties = List.from(initialMockProperties);
+  int _selected = 0;
+  _View _view = _View.home;
+  bool _forward = true;
 
-  @override
-  void initState() {
-    super.initState();
-    _properties = List.from(initialMockProperties);
-    _selectedPropertyIndex = 0;
+  /// Quartos de cada propriedade (mantidos ao trocar de propriedade)
+  final Map<String, List<Map<String, dynamic>>> _roomsByProperty = {};
+
+  // Novo quarto
+  String _newType = '';
+  final _newNameCtrl = TextEditingController();
+  double? _newPrice;
+  bool? _newAvailable;
+
+  PropertyProfile get p => _properties[_selected];
+
+  List<Map<String, dynamic>> get _rooms => _roomsByProperty.putIfAbsent(p.id, () => [
+        // Mesmas acomodações exibidas antes, calculadas a partir da propriedade
+        {
+          'title': 'Quarto Ipê Amarelo',
+          'price': p.projectedDailyRate,
+          'status': 'Reformado com IA',
+          'isAvailable': true,
+          'image': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
+        },
+        {
+          'title': 'Chalé da Mata',
+          'price': p.currentDailyRate * 1.5,
+          'status': 'Pendente',
+          'isAvailable': false,
+          'image': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
+        },
+        {
+          'title': 'Suíte do Cerrado',
+          'price': p.currentDailyRate,
+          'status': 'Reformado com IA',
+          'isAvailable': true,
+          'image': 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=600&q=80',
+        },
+      ]);
+
+  void _go(_View v, {bool forward = true}) => setState(() {
+        _forward = forward;
+        _view = v;
+      });
+
+  void _back() {
+    switch (_view) {
+      case _View.home:
+        break;
+      case _View.addType:
+        _go(_View.home, forward: false);
+      case _View.addName:
+        _go(_View.addType, forward: false);
+      case _View.addPrice:
+        _go(_View.addName, forward: false);
+      case _View.addAvailable:
+        _go(_View.addPrice, forward: false);
+      case _View.addReview:
+        _go(_View.addAvailable, forward: false);
+      default:
+        _go(_View.home, forward: false);
+    }
   }
 
-  PropertyProfile get currentProperty => _properties[_selectedPropertyIndex];
-
-  // Mock de acomodações com dados reais vinculados à propriedade
-  late List<Map<String, dynamic>> _rooms;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _rooms = [
-      {
-        'title': 'Quarto Ipê Amarelo',
-        'price': 'R\$ ${currentProperty.projectedDailyRate.toStringAsFixed(0)}',
-        'status': 'Reformado com IA',
-        'isAvailable': true,
-        'image': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
-      },
-      {
-        'title': 'Chalé da Mata',
-        'price': 'R\$ ${(currentProperty.currentDailyRate * 1.5).toStringAsFixed(0)}',
-        'status': 'Pendente',
-        'isAvailable': false,
-        'image': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
-      },
-      {
-        'title': 'Suíte do Cerrado',
-        'price': 'R\$ ${currentProperty.currentDailyRate.toStringAsFixed(0)}',
-        'status': 'Reformado com IA',
-        'isAvailable': true,
-        'image': 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=600&q=80',
-      },
-    ];
+  void _startAddRoom() {
+    _newType = '';
+    _newNameCtrl.clear();
+    _newPrice = null;
+    _newAvailable = null;
+    _go(_View.addType);
   }
 
-  void _showSwitchPropertyModal() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Alternar Propriedade Rural',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF133625)),
-                ),
-                const SizedBox(height: 12),
-                ...List.generate(_properties.length, (idx) {
-                  final p = _properties[idx];
-                  final isSelected = idx == _selectedPropertyIndex;
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFEAF5EE) : const Color(0xFFF1F5F2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.cottage_rounded, color: isSelected ? const Color(0xFF105B2C) : Colors.grey),
-                    ),
-                    title: Text(p.name, style: TextStyle(fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600)),
-                    subtitle: Text('${p.municipality} • ${p.areaHectares} ha'),
-                    trailing: isSelected ? const Icon(Icons.check_circle, color: Color(0xFF105B2C)) : null,
-                    onTap: () {
-                      setState(() => _selectedPropertyIndex = idx);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  void _saveRoom() {
+    setState(() => _rooms.add({
+          'title': _newNameCtrl.text.trim(),
+          'price': _newPrice!,
+          'status': 'Novo',
+          'isAvailable': _newAvailable!,
+          'image': null,
+        }));
+    _go(_View.addDone);
+  }
+
+  @override
+  void dispose() {
+    _newNameCtrl.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final producerFirstName = currentProperty.producerName.split(' ').first;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          children: [
-            // Topo: "MINHA POUSADA" + Seletor de Propriedade
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'MINHA POUSADA',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF105B2C),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                InkWell(
-                  onTap: _showSwitchPropertyModal,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFDFE8E0), width: 1),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.home_outlined, size: 14, color: Color(0xFF105B2C)),
-                        const SizedBox(width: 4),
-                        Text(
-                          currentProperty.name,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF133625),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: Color(0xFF133625)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // Saudação Personalizada com Nome Real do Produtor
-            Text(
-              'Bom dia, $producerFirstName',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF133625),
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Produtor(a): ${currentProperty.producerName} • ${currentProperty.municipality}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF718078),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // Card Hero: Imagem Real + Selos Oficiais CAF, CAR, Cadastur
-            _buildPropertyHeroCard(),
-
-            const SizedBox(height: 16),
-
-            // 4 Cards de Métricas com Dados Reais da Propriedade
-            _buildMetricCard(
-              icon: Icons.camera_alt_outlined,
-              label: 'Faturamento estimado',
-              value: 'R\$ ${(currentProperty.projectedDailyRate * 30 * (currentProperty.occupancyRate / 100)).toStringAsFixed(0).replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]}.")}',
-              trend: '+${(currentProperty.projectedDailyRate - currentProperty.currentDailyRate).toStringAsFixed(0)}/diária com IA',
-            ),
-            const SizedBox(height: 10),
-            _buildMetricCard(
-              icon: Icons.bar_chart_rounded,
-              label: 'Taxa de ocupação estimada',
-              value: '${currentProperty.occupancyRate.toStringAsFixed(0)}%',
-              trend: '+65% de turistas na região',
-            ),
-            const SizedBox(height: 10),
-            _buildMetricCard(
-              icon: Icons.calendar_today_outlined,
-              label: 'Acomodações ativas',
-              value: '${currentProperty.currentRooms} quartos',
-              trend: '${currentProperty.areaHectares} hectares cadastrados',
-            ),
-            const SizedBox(height: 10),
-            _buildMetricCard(
-              icon: Icons.star_border_rounded,
-              label: 'Diária média projetada',
-              value: 'R\$ ${currentProperty.projectedDailyRate.toStringAsFixed(0)}',
-              trend: 'Atual: R\$ ${currentProperty.currentDailyRate.toStringAsFixed(0)}',
-            ),
-
-            const SizedBox(height: 24),
-
-            // Atividades Rurais & Vocação Turística (informação original integrada)
-            const Text(
-              'Atividades & Vocação Turística',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF133625),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              currentProperty.tourismVocationalFocus,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF105B2C), fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: currentProperty.ruralActivities.map((act) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7FAF8),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFDFE8E0)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.eco_rounded, size: 13, color: Color(0xFF105B2C)),
-                      const SizedBox(width: 4),
-                      Text(
-                        act,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF133625)),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 26),
-
-            // Seção: Suas acomodações + Botão "+ Nova acomodação"
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Suas\nacomodações',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF133625),
-                        letterSpacing: -0.4,
-                        height: 1.15,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Gerencie preços e\ndisponibilidade',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF718078), height: 1.2),
-                    ),
-                  ],
-                ),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add, size: 16, color: Color(0xFF105B2C)),
-                  label: const Text(
-                    'Nova acomodação',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF105B2C), width: 1.2),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Cards de cada Acomodação
-            ..._rooms.map((room) => _buildRoomCard(room)),
-
-            const SizedBox(height: 30),
-          ],
-        ),
+    return PopScope(
+      canPop: _view == _View.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(child: FlowSwitcher(stepKey: '$_view$_selected', forward: _forward, child: _build())),
       ),
     );
   }
 
-  // Card Hero da Propriedade (Foto + Tags CAF, CAR, Cadastur)
-  Widget _buildPropertyHeroCard() {
-    return Container(
-      height: 200,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          fit: StackFit.expand,
+  List<FlowAnswer> get _newAnswers => [
+        if (_newType.isNotEmpty && _view.index > _View.addType.index) FlowAnswer('Tipo', _newType, onEdit: () => _go(_View.addType, forward: false)),
+        if (_newNameCtrl.text.trim().isNotEmpty && _view.index > _View.addName.index) FlowAnswer('Nome', _newNameCtrl.text.trim(), onEdit: () => _go(_View.addName, forward: false)),
+        if (_newPrice != null && _view.index > _View.addPrice.index) FlowAnswer('Diária', formatReais(_newPrice!), onEdit: () => _go(_View.addPrice, forward: false)),
+        if (_newAvailable != null && _view.index > _View.addAvailable.index)
+          FlowAnswer('Situação', _newAvailable! ? 'Recebendo hóspedes' : 'Fechado por enquanto', onEdit: () => _go(_View.addAvailable, forward: false)),
+      ];
+
+  Widget _build() {
+    switch (_view) {
+      case _View.home:
+        return _buildHome();
+      case _View.rooms:
+        return _buildRooms();
+      case _View.numbers:
+        return _buildNumbers();
+      case _View.activities:
+        return _buildActivities();
+      case _View.switchProperty:
+        return _buildSwitch();
+      case _View.addType:
+        return FlowStepView(
+          activity: 'NOVO QUARTO',
+          step: 1,
+          totalSteps: 5,
+          title: 'Que tipo de acomodação é?',
+          onBack: _back,
           children: [
-            Image.network(
-              'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=80',
-              fit: BoxFit.cover,
-            ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF123524).withValues(alpha: 0.88),
-                    const Color(0xFF123524).withValues(alpha: 0.45),
-                    Colors.black.withValues(alpha: 0.70),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+            for (final t in const [('Quarto', Icons.bed_outlined), ('Chalé', Icons.cottage_outlined), ('Suíte', Icons.king_bed_outlined), ('Barraca / camping', Icons.holiday_village_outlined)])
+              ChoiceCard(
+                icon: t.$2,
+                title: t.$1,
+                state: _newType == t.$1 ? ChoiceState.selected : ChoiceState.normal,
+                onTap: () {
+                  setState(() {
+                    _newType = t.$1;
+                    if (_newNameCtrl.text.trim().isEmpty) _newNameCtrl.text = '${t.$1} ${_rooms.length + 1}';
+                  });
+                  _go(_View.addName);
+                },
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Badge Dourado "✓ Propriedade verificada"
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFB511).withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFFB511), width: 1),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.shield_outlined, size: 12, color: Color(0xFFFFB511)),
-                        SizedBox(width: 4),
-                        Text(
-                          'Propriedade verificada',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFFB511)),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  Text(
-                    currentProperty.name,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(Icons.map_outlined, size: 13, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${currentProperty.municipality} • ${currentProperty.region}',
-                        style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Pills CAF, CAR, Cadastur
-                  Row(
-                    children: [
-                      _buildLegalBadge('CAF ✓'),
-                      const SizedBox(width: 6),
-                      _buildLegalBadge('CAR ✓'),
-                      const SizedBox(width: 6),
-                      _buildLegalBadge('Cadastur ✓'),
-                    ],
-                  ),
-                ],
+          ],
+        );
+      case _View.addName:
+        return FlowStepView(
+          activity: 'NOVO QUARTO',
+          step: 2,
+          totalSteps: 5,
+          title: 'Que nome o hóspede vai ver?',
+          subtitle: 'Um nome simples e bonito. Ex.: Chalé do Pequi.',
+          answers: _newAnswers,
+          onBack: _back,
+          primaryLabel: 'Continuar',
+          onPrimary: _newNameCtrl.text.trim().isEmpty ? null : () => _go(_View.addPrice),
+          children: [
+            TextField(
+              controller: _newNameCtrl,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 18),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: const Color(0xFFF6F9F7),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: RaizTurTheme.borderMedium)),
               ),
             ),
           ],
-        ),
-      ),
-    );
+        );
+      case _View.addPrice:
+        final today = (p.currentDailyRate / 10).round() * 10.0;
+        final projected = (p.projectedDailyRate / 10).round() * 10.0;
+        final middle = ((p.currentDailyRate + p.projectedDailyRate) / 20).round() * 10.0;
+        final prices = <double>{today, middle, projected}.toList();
+        return FlowStepView(
+          activity: 'NOVO QUARTO',
+          step: 3,
+          totalSteps: 5,
+          title: 'Quanto vai cobrar por noite?',
+          subtitle: 'Valores com base nas diárias da sua pousada.',
+          answers: _newAnswers,
+          onBack: _back,
+          children: [
+            for (final v in prices)
+              ChoiceCard(
+                icon: Icons.sell_outlined,
+                title: '${formatReais(v)} por noite',
+                description: v == today ? 'Igual à sua diária de hoje' : (v == projected ? 'Diária projetada com melhorias' : 'Meio-termo'),
+                state: _newPrice == v ? ChoiceState.selected : ChoiceState.normal,
+                onTap: () {
+                  setState(() => _newPrice = v);
+                  _go(_View.addAvailable);
+                },
+              ),
+          ],
+        );
+      case _View.addAvailable:
+        return FlowStepView(
+          activity: 'NOVO QUARTO',
+          step: 4,
+          totalSteps: 5,
+          title: 'Já pode receber hóspedes?',
+          answers: _newAnswers,
+          onBack: _back,
+          children: [
+            ChoiceCard(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Sim, já está pronto',
+              description: 'Aparece como aberto para hóspedes',
+              state: _newAvailable == true ? ChoiceState.selected : ChoiceState.normal,
+              onTap: () {
+                setState(() => _newAvailable = true);
+                _go(_View.addReview);
+              },
+            ),
+            ChoiceCard(
+              icon: Icons.construction_rounded,
+              title: 'Ainda não',
+              description: 'Fica fechado até você abrir',
+              state: _newAvailable == false ? ChoiceState.selected : ChoiceState.normal,
+              onTap: () {
+                setState(() => _newAvailable = false);
+                _go(_View.addReview);
+              },
+            ),
+          ],
+        );
+      case _View.addReview:
+        return FlowStepView(
+          activity: 'NOVO QUARTO',
+          step: 5,
+          totalSteps: 5,
+          title: 'Confira o novo quarto',
+          subtitle: 'Toque em "Alterar" para corrigir alguma coisa.',
+          answers: _newAnswers,
+          onBack: _back,
+          primaryLabel: 'Adicionar quarto',
+          primaryIcon: Icons.check_rounded,
+          onPrimary: _saveRoom,
+        );
+      case _View.addDone:
+        return StatusView(
+          icon: Icons.check_circle_rounded,
+          title: 'Quarto adicionado!',
+          message: '${_newNameCtrl.text.trim()} já aparece na lista de quartos de ${p.name}.',
+          actions: [
+            PrimaryButton(label: 'Ver meus quartos', icon: Icons.bed_outlined, onPressed: () => _go(_View.rooms)),
+            const SizedBox(height: 10),
+            SecondaryButton(label: 'Voltar ao início', icon: Icons.home_outlined, onPressed: () => _go(_View.home, forward: false)),
+          ],
+        );
+    }
   }
 
-  Widget _buildLegalBadge(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-      ),
-    );
-  }
-
-  Widget _buildMetricCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required String trend,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5EDE8), width: 1.1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+  Widget _buildHome() {
+    final open = _rooms.where((r) => r['isAvailable'] == true).length;
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        AppHomeHeader(onAccount: () => AuthModal.show(context)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$greeting, ${p.producerName.split(' ').first}', style: FlowText.title),
+              const SizedBox(height: 14),
+              _propertyCard(),
+              const SizedBox(height: 18),
+              const Text('O que você quer fazer?', style: FlowText.subtitle),
+              const SizedBox(height: 12),
+              ChoiceCard(
+                icon: Icons.bed_outlined,
+                title: 'Ver meus quartos',
+                description: 'Preço e se está recebendo hóspedes',
+                badge: '$open de ${_rooms.length} abertos',
+                onTap: () => _go(_View.rooms),
+              ),
+              ChoiceCard(icon: Icons.add_home_outlined, title: 'Adicionar um quarto', description: 'Quarto, chalé, suíte ou camping', onTap: _startAddRoom),
+              ChoiceCard(icon: Icons.bar_chart_rounded, title: 'Ver como está a pousada', description: 'Ganhos, ocupação e diária', onTap: () => _go(_View.numbers)),
+              ChoiceCard(icon: Icons.eco_outlined, title: 'Atividades da propriedade', description: p.tourismVocationalFocus, onTap: () => _go(_View.activities)),
+              if (_properties.length > 1)
+                ChoiceCard(icon: Icons.swap_horiz_rounded, title: 'Trocar de propriedade', description: 'Agora: ${p.name}', onTap: () => _go(_View.switchProperty)),
+            ],
           ),
-        ],
-      ),
-      child: Row(
+        ),
+      ],
+    );
+  }
+
+  Widget _propertyCard() {
+    return PlainCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF5EE),
-              borderRadius: BorderRadius.circular(12),
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+            child: SizedBox(
+              height: 130,
+              width: double.infinity,
+              child: Image.network(
+                'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=80',
+                fit: BoxFit.cover,
+                errorBuilder: (c, e, s) => Container(color: RaizTurTheme.mintLight, child: const Icon(Icons.cottage_outlined, size: 48, color: RaizTurTheme.forestGreen)),
+              ),
             ),
-            child: Icon(icon, color: const Color(0xFF105B2C), size: 22),
           ),
-          const SizedBox(width: 14),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF718078), fontWeight: FontWeight.w500),
-                ),
+                Text(p.name, style: FlowText.cardTitle),
                 const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF133625),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  trend,
-                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF105B2C), fontWeight: FontWeight.w700),
+                Text('${p.municipality} • ${p.region}', style: FlowText.cardText),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: const ['Propriedade verificada', 'CAF', 'CAR', 'Cadastur']
+                      .map((t) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: RaizTurTheme.mintLight, borderRadius: BorderRadius.circular(10)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.verified_outlined, size: 17, color: RaizTurTheme.forestGreen),
+                              const SizedBox(width: 4),
+                              Flexible(child: Text(t, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: RaizTurTheme.forestGreen))),
+                            ]),
+                          ))
+                      .toList(),
                 ),
               ],
             ),
@@ -496,156 +364,161 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
     );
   }
 
-  Widget _buildRoomCard(Map<String, dynamic> room) {
-    final bool isAvailable = room['isAvailable'] as bool;
-    final bool isRenovated = room['status'] == 'Reformado com IA';
+  Widget _buildRooms() {
+    return FlowStepView(
+      activity: 'MEUS QUARTOS',
+      title: 'Seus quartos',
+      subtitle: 'Use o botão de cada quarto para abrir ou fechar para hóspedes.',
+      onBack: _back,
+      primaryLabel: 'Adicionar um quarto',
+      primaryIcon: Icons.add_rounded,
+      onPrimary: _startAddRoom,
+      children: _rooms.isEmpty
+          ? [
+              const StatusView(
+                inline: true,
+                icon: Icons.bed_outlined,
+                color: RaizTurTheme.textMuted,
+                title: 'Nenhum quarto cadastrado',
+                message: 'Adicione o primeiro quarto no botão abaixo.',
+              ),
+            ]
+          : _rooms.map(_roomCard).toList(),
+    );
+  }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5EDE8), width: 1.1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
+  Widget _roomCard(Map<String, dynamic> room) {
+    final available = room['isAvailable'] as bool;
+    final image = room['image'] as String?;
+    final status = room['status'] as String;
+    return PlainCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Foto do quarto
-          Container(
-            width: 115,
-            height: 115,
-            decoration: const BoxDecoration(
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(17)),
-            ),
-            child: ClipRRect(
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(17)),
-              child: Image.network(
-                room['image'] as String,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(color: const Color(0xFFEAF5EE)),
-              ),
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+            child: SizedBox(
+              height: 140,
+              width: double.infinity,
+              child: image == null
+                  ? Container(color: RaizTurTheme.mintLight, child: const Icon(Icons.bed_outlined, size: 48, color: RaizTurTheme.forestGreen))
+                  : Image.network(image, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: RaizTurTheme.mintLight)),
             ),
           ),
-          const SizedBox(width: 12),
-          // Informações
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Status Tag
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isRenovated ? const Color(0xFFEAF5EE) : const Color(0xFFFFF3CD),
-                      borderRadius: BorderRadius.circular(6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(room['title'] as String, style: FlowText.cardTitle)),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: status == 'Pendente' ? RaizTurTheme.amberLight : RaizTurTheme.mintLight, borderRadius: BorderRadius.circular(8)),
+                      child: Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: status == 'Pendente' ? const Color(0xFF6B4E00) : RaizTurTheme.forestGreen)),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isRenovated) ...[
-                          const Icon(Icons.auto_awesome, size: 10, color: Color(0xFF105B2C)),
-                          const SizedBox(width: 3),
-                        ],
-                        Text(
-                          room['status'] as String,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: isRenovated ? const Color(0xFF105B2C) : const Color(0xFF856404),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    room['title'] as String,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF133625),
-                    ),
-                  ),
-
-                  const SizedBox(height: 2),
-
-                  Row(
-                    children: [
-                      Text(
-                        room['price'] as String,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF105B2C),
-                        ),
-                      ),
-                      const Text(
-                        ' / noite',
-                        style: TextStyle(fontSize: 10.5, color: Color(0xFF718078)),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  // Toggle de Disponibilidade
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: isAvailable ? const Color(0xFF105B2C) : Colors.grey,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isAvailable ? 'Disponível' : 'Indisponível',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: isAvailable ? const Color(0xFF105B2C) : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Transform.scale(
-                        scale: 0.7,
-                        child: Switch(
-                          value: isAvailable,
-                          activeColor: Colors.white,
-                          activeTrackColor: const Color(0xFF105B2C),
-                          inactiveThumbColor: Colors.white,
-                          inactiveTrackColor: const Color(0xFFCBD5E1),
-                          onChanged: (val) {
-                            setState(() {
-                              room['isAvailable'] = val;
-                            });
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text('${formatReais(room['price'] as num)} por noite', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
+              ],
             ),
+          ),
+          SwitchListTile(
+            value: available,
+            onChanged: (v) => setState(() => room['isAvailable'] = v),
+            contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+            secondary: Icon(available ? Icons.door_front_door_outlined : Icons.lock_outline_rounded, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted),
+            title: Text(available ? 'Recebendo hóspedes' : 'Fechado',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted)),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNumbers() {
+    final revenue = p.projectedDailyRate * 30 * (p.occupancyRate / 100);
+    return FlowStepView(
+      activity: 'MINHA POUSADA',
+      title: 'Como está a pousada',
+      subtitle: 'Estimativas com base nos dados da propriedade.',
+      onBack: _back,
+      children: [
+        PlainCard(
+          child: Column(
+            children: [
+              InfoRow(icon: Icons.payments_outlined, label: 'Ganho estimado por mês', value: formatReais(revenue)),
+              _hint('+${formatReais(p.projectedDailyRate - p.currentDailyRate)} por diária com as melhorias'),
+              const Divider(height: 20),
+              InfoRow(icon: Icons.bar_chart_rounded, label: 'Ocupação estimada', value: '${p.occupancyRate.toStringAsFixed(0)}% dos dias'),
+              _hint('+65% de turistas na região'),
+              const Divider(height: 20),
+              InfoRow(icon: Icons.bed_outlined, label: 'Acomodações ativas', value: '${p.currentRooms} quartos'),
+              _hint('${p.areaHectares} hectares cadastrados'),
+              const Divider(height: 20),
+              InfoRow(icon: Icons.star_border_rounded, label: 'Diária média projetada', value: formatReais(p.projectedDailyRate)),
+              _hint('Hoje: ${formatReais(p.currentDailyRate)}'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hint(String t) => Padding(
+        padding: const EdgeInsets.only(left: 34),
+        child: Align(alignment: Alignment.centerLeft, child: Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: RaizTurTheme.forestGreen))),
+      );
+
+  Widget _buildActivities() {
+    return FlowStepView(
+      activity: 'MINHA POUSADA',
+      title: 'Atividades da propriedade',
+      subtitle: p.tourismVocationalFocus,
+      onBack: _back,
+      children: p.ruralActivities.isEmpty
+          ? [const StatusView(inline: true, icon: Icons.eco_outlined, color: RaizTurTheme.textMuted, title: 'Nenhuma atividade cadastrada')]
+          : [
+              PlainCard(
+                child: Column(
+                  children: p.ruralActivities
+                      .map((a) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(children: [
+                              const Icon(Icons.eco_rounded, color: RaizTurTheme.forestGreen, size: 22),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(a, style: FlowText.body)),
+                            ]),
+                          ))
+                      .toList(),
+                ),
+              ),
+            ],
+    );
+  }
+
+  Widget _buildSwitch() {
+    return FlowStepView(
+      activity: 'MINHA POUSADA',
+      title: 'Qual propriedade você quer ver?',
+      onBack: _back,
+      children: List.generate(_properties.length, (i) {
+        final x = _properties[i];
+        return ChoiceCard(
+          icon: Icons.cottage_outlined,
+          title: x.name,
+          description: '${x.municipality} • ${x.areaHectares} ha',
+          state: i == _selected ? ChoiceState.selected : ChoiceState.normal,
+          onTap: () {
+            setState(() => _selected = i);
+            _go(_View.home, forward: false);
+          },
+        );
+      }),
     );
   }
 }
