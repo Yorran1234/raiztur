@@ -1,43 +1,17 @@
 # =============================================================
-# RaizTur - Stack para Portainer (Repository / Git)
+# RaizTur - Stack (Docker Compose)
 #   App:  https://app.raiztur.com
 #   API:  https://api.raiztur.com
+#
+# Usa o Traefik que já roda na VPS (rede externa "web",
+# certresolver "letsencrypt", entrypoint "websecure").
 # =============================================================
-
-version: '3.8'
 
 services:
   # -------------------------------------------------------------
-  # Traefik v3 - Reverse Proxy & SSL Automático (Let's Encrypt)
+  # Banco de Dados PostgreSQL 16 (só na rede interna da stack)
   # -------------------------------------------------------------
-  traefik:
-    image: traefik:v3.6
-    container_name: raiztur_traefik
-    restart: always
-    command:
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--providers.docker.network=raiztur_network"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--entrypoints.websecure.address=:443"
-      - "--certificatesresolvers.myresolver.acme.tlschallenge=true"
-      - "--certificatesresolvers.myresolver.acme.email=${ACME_EMAIL:?Defina ACME_EMAIL}"
-      - "--certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - traefik_letsencrypt:/letsencrypt
-    networks:
-      - raiztur_network
-
-  # -------------------------------------------------------------
-  # Banco de Dados PostgreSQL 16 (só acessível dentro da stack)
-  # -------------------------------------------------------------
-  postgres:
+  raiztur_postgres:
     image: postgres:16-alpine
     container_name: raiztur_postgres
     restart: always
@@ -46,9 +20,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-raiztur_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - raiztur_postgres_data:/var/lib/postgresql/data
     networks:
-      - raiztur_network
+      - raiztur_internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -57,64 +31,63 @@ services:
 
   # -------------------------------------------------------------
   # Backend API (Node.js + Prisma ORM)
-  # Na subida: aplica migrações, roda o seed (RUN_SEED) e inicia.
+  # Na subida: espera o banco, aplica migrações, roda o seed
+  # (RUN_SEED) e inicia.
   # -------------------------------------------------------------
-  api:
+  raiztur_api:
     build:
       context: ./server
       dockerfile: Dockerfile
-    image: raiztur-api:latest
     container_name: raiztur_api
     restart: always
-    # Lista simples (compatível com o Portainer); a própria API
-    # espera o banco ficar pronto antes de aplicar as migrações.
     depends_on:
-      - postgres
+      - raiztur_postgres
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-raiztur_user}:${POSTGRES_PASSWORD}@raiztur_postgres:5432/${POSTGRES_DB:-raiztur_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
       RUN_SEED: ${RUN_SEED:-true}
       PORT: 3000
       NODE_ENV: production
-    networks:
-      - raiztur_network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.api.rule=Host(`${API_DOMAIN:-api.raiztur.com}`)"
-      - "traefik.http.routers.api.entrypoints=websecure"
-      - "traefik.http.routers.api.tls.certresolver=myresolver"
-      - "traefik.http.services.api.loadbalancer.server.port=3000"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.raiztur_api.rule=Host(`api.raiztur.com`)"
+      - "traefik.http.routers.raiztur_api.entrypoints=websecure"
+      - "traefik.http.routers.raiztur_api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.raiztur_api.loadbalancer.server.port=3000"
+    networks:
+      - web
+      - raiztur_internal
 
   # -------------------------------------------------------------
   # Frontend PWA Web (Flutter Web servido pelo Nginx)
   # -------------------------------------------------------------
-  pwa:
+  raiztur_pwa:
     build:
       context: ./raiztur
       dockerfile: Dockerfile
       args:
-        API_URL: https://${API_DOMAIN:-api.raiztur.com}
-    image: raiztur-pwa:latest
+        - API_URL=https://api.raiztur.com
     container_name: raiztur_pwa
     restart: always
     depends_on:
-      - api
-    networks:
-      - raiztur_network
+      - raiztur_api
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.pwa.rule=Host(`${APP_DOMAIN:-app.raiztur.com}`)"
-      - "traefik.http.routers.pwa.entrypoints=websecure"
-      - "traefik.http.routers.pwa.tls.certresolver=myresolver"
-      - "traefik.http.services.pwa.loadbalancer.server.port=80"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.raiztur_pwa.rule=Host(`app.raiztur.com`)"
+      - "traefik.http.routers.raiztur_pwa.entrypoints=websecure"
+      - "traefik.http.routers.raiztur_pwa.tls.certresolver=letsencrypt"
+      - "traefik.http.services.raiztur_pwa.loadbalancer.server.port=80"
+    networks:
+      - web
 
 volumes:
-  postgres_data:
-  traefik_letsencrypt:
+  raiztur_postgres_data:
 
 networks:
-  raiztur_network:
-    name: raiztur_network
-    driver: bridge
+  web:
+    external: true
+  raiztur_internal:
