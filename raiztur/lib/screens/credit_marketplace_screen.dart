@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
 import '../models/credit_offer.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/auth_modal.dart';
 import '../widgets/bank_logo.dart';
 import '../widgets/flow_ui.dart';
 import 'credit_request_page.dart';
@@ -17,7 +17,7 @@ class CreditMarketplaceScreen extends StatefulWidget {
   State<CreditMarketplaceScreen> createState() => _CreditMarketplaceScreenState();
 }
 
-enum _View { home, list, search, detail }
+enum _View { home, lines, list, search, detail }
 
 class _Filter {
   final String key;
@@ -77,15 +77,20 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.home,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: '$_view${_filter?.key}${_offer?.id}', forward: _forward, child: _build())),
-      ),
+    // voltar do sistema / gesto: primeiro os passos desta tela
+    FlowNav.onBack(context, () {
+      if (_view == _View.home) return false;
+      _back();
+      return true;
+    });
+    FlowNav.reportStatus(context, switch (_view) {
+      _View.home || _View.lines => null,
+      _View.detail => _offer?.lineName,
+      _ => 'Escolhendo uma linha',
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_view${_filter?.key}${_offer?.id}', forward: _forward, child: _build())),
     );
   }
 
@@ -94,8 +99,11 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
       case _View.home:
         break;
       case _View.list:
-      case _View.search:
         _go(_View.home, forward: false);
+      case _View.lines:
+        _go(_View.list, forward: false);
+      case _View.search:
+        _go(_View.lines, forward: false);
       case _View.detail:
         _go(_filter != null ? _View.list : _View.search, forward: false);
     }
@@ -105,6 +113,8 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
     switch (_view) {
       case _View.home:
         return _buildHome();
+      case _View.lines:
+        return _buildLines();
       case _View.list:
         return _buildList();
       case _View.search:
@@ -115,66 +125,70 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
   }
 
   Widget _buildHome() {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    return FlowStepView(
+      activity: 'CRÉDITO',
+      title: 'Crédito para o seu turismo',
+      subtitle: 'O que você quer fazer?',
+      onBack: () => FlowNav.exit(context),
+      backLabel: 'Início',
       children: [
-        AppHomeHeader(onAccount: () => AuthModal.show(context)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Crédito para o seu turismo', style: FlowText.title),
-              const SizedBox(height: 6),
-              const Text('O que você quer fazer?', style: FlowText.subtitle),
-              const SizedBox(height: 18),
-              ValueListenableBuilder<List<CreditApplication>>(
-                valueListenable: ProposalNotifier.proposals,
-                builder: (context, apps, _) => apps.isEmpty
-                    ? const SizedBox.shrink()
-                    : ChoiceCard(
-                        icon: Icons.timeline_rounded,
-                        title: 'Acompanhar meus pedidos',
-                        description: 'Veja em que etapa está o seu crédito',
-                        badge: apps.length == 1 ? '1 pedido' : '${apps.length} pedidos',
-                        onTap: () => CreditTrackingPage.open(context),
-                      ),
-              ),
-              ..._filters.map((f) {
-                final n = _offersFor(f).length;
-                return ChoiceCard(
-                  icon: f.icon,
-                  title: f.title,
-                  description: f.description,
-                  badge: n == 1 ? '1 linha' : '$n linhas',
-                  onTap: () {
-                    setState(() => _filter = f);
-                    _go(_View.list);
-                  },
-                );
-              }),
-              ChoiceCard(
-                icon: Icons.search_rounded,
-                title: 'Procurar um banco',
-                description: 'Digite o nome do banco ou da linha',
-                onTap: () {
-                  setState(() => _filter = null);
-                  _go(_View.search);
-                },
-              ),
-              ValueListenableBuilder<List<CreditApplication>>(
-                valueListenable: ProposalNotifier.proposals,
-                builder: (context, apps, _) => apps.isNotEmpty
-                    ? const SizedBox.shrink()
-                    : ChoiceCard(
-                        icon: Icons.timeline_rounded,
-                        title: 'Acompanhar meus pedidos',
-                        description: 'Você ainda não enviou nenhum pedido',
-                        onTap: () => CreditTrackingPage.open(context),
-                      ),
-              ),
-            ],
+        HubCard(
+          icon: Icons.credit_card_rounded,
+          title: 'Linhas de crédito',
+          description: 'Compare os bancos e simule as parcelas',
+          color: HubColors.gold,
+          colorEnd: HubColors.goldEnd,
+          badge: '${mockCreditOffers.length} linhas',
+          onTap: () {
+            // vai direto para os cartões das linhas
+            setState(() => _filter = _filters.first);
+            _go(_View.list);
+          },
+        ),
+        ValueListenableBuilder<List<CreditApplication>>(
+          valueListenable: ProposalNotifier.proposals,
+          builder: (context, apps, _) => HubCard(
+            icon: Icons.timeline_rounded,
+            title: 'Acompanhar meus pedidos',
+            description: apps.isEmpty ? 'Você ainda não enviou nenhum pedido' : 'Veja em que etapa está o seu crédito',
+            color: HubColors.green,
+            colorEnd: HubColors.greenEnd,
+            badge: apps.isEmpty ? null : (apps.length == 1 ? '1 pedido' : '${apps.length} pedidos'),
+            onTap: () => CreditTrackingPage.open(context),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Filtros (opcional, a partir da lista de linhas)
+  Widget _buildLines() {
+    return FlowStepView(
+      activity: 'CRÉDITO',
+      title: 'Que tipo de linha você procura?',
+      onBack: _back,
+      children: [
+        ..._filters.map((f) {
+          final n = _offersFor(f).length;
+          return ChoiceCard(
+            icon: f.icon,
+            title: f.title,
+            description: f.description,
+            badge: n == 1 ? '1 linha' : '$n linhas',
+            onTap: () {
+              setState(() => _filter = f);
+              _go(_View.list);
+            },
+          );
+        }),
+        ChoiceCard(
+          icon: Icons.search_rounded,
+          title: 'Procurar um banco',
+          description: 'Digite o nome do banco ou da linha',
+          onTap: () {
+            setState(() => _filter = null);
+            _go(_View.search);
+          },
         ),
       ],
     );
@@ -189,7 +203,7 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
       totalSteps: 2,
       title: 'Escolha uma linha de crédito',
       subtitle: 'Toque na linha para ver os detalhes.',
-      answers: [FlowAnswer('Você escolheu', f.title, onEdit: () => _go(_View.home, forward: false))],
+      answers: [if (f.key != 'all') FlowAnswer('Filtro', f.title, onEdit: () => _go(_View.lines, forward: false))],
       onBack: _back,
       children: offers.isEmpty
           ? [
@@ -202,7 +216,16 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
                 actions: [PrimaryButton(label: 'Ver todas as linhas', onPressed: () => setState(() => _filter = _filters.first))],
               ),
             ]
-          : offers.map(_offerCard).toList(),
+          : [
+              ...offers.map(_offerCard),
+              const SizedBox(height: 4),
+              ChoiceCard(
+                icon: Icons.filter_list_rounded,
+                title: f.key == 'all' ? 'Filtrar ou procurar' : 'Ver outro filtro',
+                description: 'Pré-aprovadas, ecoturismo, FUNGETUR ou pelo nome do banco',
+                onTap: () => _go(_View.lines),
+              ),
+            ],
     );
   }
 
@@ -249,12 +272,35 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
     );
   }
 
+  /// Cartão da linha no mesmo padrão dos cards da tela inicial
+  /// Cores da linha (as mesmas na lista e na tela da linha)
+  static (Color, Color) _colorsOf(CreditOffer o) {
+    const palette = [
+      (HubColors.green, HubColors.greenEnd),
+      (HubColors.gold, HubColors.goldEnd),
+      (HubColors.terracotta, HubColors.terracottaEnd),
+    ];
+    return palette[mockCreditOffers.indexOf(o).clamp(0, 999) % palette.length];
+  }
+
+  static Widget _logoPlate(CreditOffer o) => Container(
+        width: 72,
+        height: 72,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+        child: BankLogo(bankName: o.bankName, size: 60),
+      );
+
   Widget _offerCard(CreditOffer o) {
-    return ChoiceCard(
+    final c = _colorsOf(o);
+    return HubCard(
       icon: Icons.account_balance_rounded,
-      leading: BankLogo(bankName: o.bankName, size: 52),
+      leading: _logoPlate(o),
+      minHeight: 150,
       title: o.lineName,
       description: '${o.bankName}\nAté ${o.maxAmount} • ${o.interestRate}',
+      color: c.$1,
+      colorEnd: c.$2,
       badge: o.isPreApproved ? 'Pré-aprovado' : null,
       onTap: () {
         setState(() => _offer = o);
@@ -265,50 +311,90 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
 
   Widget _buildDetail() {
     final o = _offer!;
+    final (color, colorEnd) = _colorsOf(o);
+    final fg = HubPanel.foregroundOf(color);
     return FlowStepView(
       activity: 'CRÉDITO',
       step: _filter != null ? 2 : null,
       totalSteps: _filter != null ? 2 : null,
       title: 'Esta linha serve para você?',
       answers: [
-        if (_filter != null) FlowAnswer('Você escolheu', _filter!.title, onEdit: () => _go(_View.home, forward: false)),
+        if (_filter != null && _filter!.key != 'all') FlowAnswer('Filtro', _filter!.title, onEdit: () => _go(_View.lines, forward: false)),
         FlowAnswer('Linha', o.lineName, onEdit: _back),
       ],
       onBack: _back,
       primaryLabel: 'Simular as parcelas',
       onPrimary: () => CreditRequestPage.open(context, o),
       children: [
-        PlainCard(
+        // Mesmo padrão dos cards da tela inicial (degradê da cor da linha)
+        HubPanel(
+          color: color,
+          colorEnd: colorEnd,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              OfferHeader(offer: o),
-              const SizedBox(height: 12),
-              Text(o.description, style: FlowText.body),
-              const Divider(height: 24),
-              InfoRow(icon: Icons.payments_outlined, label: 'Empresta até', value: o.maxAmount),
-              InfoRow(icon: Icons.percent_rounded, label: 'Juros', value: o.interestRate),
-              InfoRow(icon: Icons.hourglass_bottom_rounded, label: 'Tempo para começar a pagar', value: o.gracePeriod),
-              InfoRow(icon: Icons.calendar_month_outlined, label: 'Prazo para pagar', value: o.maxTerm),
-              InfoRow(icon: Icons.verified_outlined, label: 'Aprovação', value: o.approvalChance),
+              Row(
+                children: [
+                  _logoPlate(o),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(o.lineName, style: TextStyle(fontSize: 23, height: 1.15, fontWeight: FontWeight.w900, color: fg)),
+                        const SizedBox(height: 4),
+                        Text(o.bankName, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: fg)),
+                        if (o.isPreApproved) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(12)),
+                            child: Text('Pré-aprovado', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: colorEnd)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(o.description, style: TextStyle(fontSize: 15.5, height: 1.4, fontWeight: FontWeight.w600, color: fg)),
+            ],
+          ),
+        ),
+        HubPanel(
+          color: color,
+          colorEnd: colorEnd,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Como funciona', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: fg)),
+              const SizedBox(height: 4),
+              InfoRow(icon: Icons.payments_outlined, label: 'Empresta até', value: o.maxAmount, foreground: fg),
+              InfoRow(icon: Icons.percent_rounded, label: 'Juros', value: o.interestRate, foreground: fg),
+              InfoRow(icon: Icons.hourglass_bottom_rounded, label: 'Tempo para começar a pagar', value: o.gracePeriod, foreground: fg),
+              InfoRow(icon: Icons.calendar_month_outlined, label: 'Prazo para pagar', value: o.maxTerm, foreground: fg),
+              InfoRow(icon: Icons.verified_outlined, label: 'Aprovação', value: o.approvalChance, foreground: fg),
             ],
           ),
         ),
         if (o.highlights.isNotEmpty)
-          PlainCard(
+          HubPanel(
+            color: color,
+            colorEnd: colorEnd,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Vantagens', style: FlowText.cardTitle),
+                Text('Vantagens', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: fg)),
                 const SizedBox(height: 6),
                 ...o.highlights.map((h) => Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.check_circle_outline_rounded, color: RaizTurTheme.forestGreen, size: 22),
+                          Icon(Icons.check_circle_rounded, color: fg, size: 22),
                           const SizedBox(width: 10),
-                          Expanded(child: Text(h, style: FlowText.body)),
+                          Expanded(child: Text(h, style: TextStyle(fontSize: 15.5, height: 1.4, fontWeight: FontWeight.w600, color: fg))),
                         ],
                       ),
                     )),

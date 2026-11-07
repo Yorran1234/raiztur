@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/property_profile.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
-import 'regulation_page.dart';
 
 /// Aba Pousada: o que você quer fazer? → quartos, adicionar quarto,
 /// números da pousada, atividades ou trocar de propriedade.
@@ -19,7 +18,8 @@ enum _View { home, rooms, addType, addName, addPrice, addAvailable, addReview, a
 
 class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   late final List<PropertyProfile> _properties = List.from(initialMockProperties);
-  int _selected = 0;
+  int get _selected => PropertySelection.index.value;
+  set _selected(int v) => PropertySelection.index.value = v;
   _View _view = _View.home;
   bool _forward = true;
 
@@ -103,22 +103,36 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    PropertySelection.index.addListener(_onPropertyChanged);
+  }
+
+  void _onPropertyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    PropertySelection.index.removeListener(_onPropertyChanged);
     _newNameCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.home,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: '$_view$_selected', forward: _forward, child: _build())),
-      ),
+    FlowNav.onBack(context, () {
+      if (_view == _View.home) return false;
+      _back();
+      return true;
+    });
+    FlowNav.reportStatus(context, switch (_view) {
+      _View.addType || _View.addName || _View.addPrice || _View.addAvailable || _View.addReview => 'Novo quarto (passo ${_view.index - _View.addType.index + 1} de 5)',
+      _ => null,
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_view$_selected', forward: _forward, child: _build())),
     );
   }
 
@@ -281,19 +295,14 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
     final open = _rooms.where((r) => r['isAvailable'] == true).length;
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    return FlowStepView(
+      activity: 'MINHA POUSADA',
+      title: '$greeting, ${p.producerName.split(' ').first}',
+      onBack: () => FlowNav.exit(context),
+      backLabel: 'Início',
       children: [
-        AppHomeHeader(onAccount: () => AuthModal.show(context)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$greeting, ${p.producerName.split(' ').first}', style: FlowText.title),
-              const SizedBox(height: 14),
               _propertyCard(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 6),
               const Text('O que você quer fazer?', style: FlowText.subtitle),
               const SizedBox(height: 12),
               ChoiceCard(
@@ -305,18 +314,9 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               ),
               ChoiceCard(icon: Icons.add_home_outlined, title: 'Adicionar um quarto', description: 'Quarto, chalé, suíte ou camping', onTap: _startAddRoom),
               ChoiceCard(icon: Icons.bar_chart_rounded, title: 'Ver como está a pousada', description: 'Ganhos, ocupação e diária', onTap: () => _go(_View.numbers)),
-              ChoiceCard(
-                icon: Icons.gavel_rounded,
-                title: 'Regulamentação',
-                description: 'Cadastros, licenças e normas do negócio',
-                onTap: () => RegulationPage.open(context),
-              ),
               ChoiceCard(icon: Icons.eco_outlined, title: 'Atividades da propriedade', description: p.tourismVocationalFocus, onTap: () => _go(_View.activities)),
               if (_properties.length > 1)
                 ChoiceCard(icon: Icons.swap_horiz_rounded, title: 'Trocar de propriedade', description: 'Agora: ${p.name}', onTap: () => _go(_View.switchProperty)),
-            ],
-          ),
-        ),
       ],
     );
   }

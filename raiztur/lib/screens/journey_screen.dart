@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../app_nav.dart';
 import '../models/journey.dart';
 import '../models/regulation.dart';
 import '../services/api_service.dart';
+import '../navigation/app_flows.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
 import 'regulation_page.dart';
+import 'tourism_product_builder_screen.dart';
+import 'tutorials_screen.dart';
 
 /// Aba Início: a jornada do produtor em forma de fluxograma.
 /// 1 Diagnóstico → 2 Produto turístico → 3 Investimento e crédito →
@@ -74,15 +76,18 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.map,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: _view, forward: _forward, child: _build())),
-      ),
+    FlowNav.onBack(context, () {
+      if (_view == _View.map) return false;
+      if (_view != _View.analyzing) _back();
+      return true;
+    });
+    FlowNav.reportStatus(context, switch (_view) {
+      _View.has || _View.wants => 'Diagnóstico em andamento',
+      _ => null,
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: _view, forward: _forward, child: _build())),
     );
   }
 
@@ -271,7 +276,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
             action: 'Abrir Produto IA',
             onTap: () {
               JourneyStore.visit('produto');
-              AppNav.go(AppNav.produto);
+              FlowNav.push(context, id: 'produto', title: 'Produto turístico', builder: (_) => const TourismProductBuilderScreen());
             },
           ),
           _JourneyStep(
@@ -282,7 +287,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
             action: 'Abrir Crédito',
             onTap: () {
               JourneyStore.visit('credito');
-              AppNav.go(AppNav.credito);
+              AppFlows.openCredito();
             },
           ),
           _JourneyStep(
@@ -293,7 +298,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
             action: 'Abrir EduTur',
             onTap: () {
               JourneyStore.visit('aprender');
-              AppNav.go(AppNav.edutur);
+              FlowNav.push(context, id: 'aprender', title: 'Aprender', builder: (_) => const TutorialsScreen());
             },
           ),
           _JourneyStep(
@@ -307,26 +312,14 @@ class _JourneyScreenState extends State<JourneyScreen> {
         ];
         final next = steps.indexWhere((s) => !s.done);
 
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+        return FlowStepView(
+          activity: 'CRESCER MEU NEGÓCIO',
+          title: 'Sua jornada no turismo',
+          subtitle: next < 0 ? 'Você passou por todas as etapas!' : 'Siga as etapas. A próxima é: ${steps[next].title}.',
+          onBack: () => FlowNav.exit(context),
+          backLabel: 'Início',
           children: [
-            AppHomeHeader(onAccount: () => AuthModal.show(context)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Sua jornada no turismo', style: FlowText.title),
-                  const SizedBox(height: 6),
-                  Text(
-                    next < 0 ? 'Você passou por todas as etapas!' : 'Siga as etapas. A próxima é: ${steps[next].title}.',
-                    style: FlowText.subtitle,
-                  ),
-                  const SizedBox(height: 20),
-                  for (var i = 0; i < steps.length; i++) _JourneyNode(step: steps[i], number: i + 1, isNext: i == next, isLast: i == steps.length - 1),
-                ],
-              ),
-            ),
+            _TrailMap(steps: steps, next: next),
           ],
         );
       },
@@ -344,101 +337,228 @@ class _JourneyStep {
   const _JourneyStep({required this.title, required this.description, required this.icon, required this.done, required this.action, required this.onTap});
 }
 
-/// Um nó do fluxograma: número/check, linha que liga ao próximo e o card.
-class _JourneyNode extends StatelessWidget {
-  final _JourneyStep step;
-  final int number;
-  final bool isNext;
-  final bool isLast;
-  const _JourneyNode({required this.step, required this.number, required this.isNext, required this.isLast});
+/// Mapa da jornada em forma de trilha: paradas em ziguezague ligadas por
+/// um caminho em curva. O trecho já percorrido fica verde e cheio; o que
+/// falta, tracejado.
+class _TrailMap extends StatelessWidget {
+  final List<_JourneyStep> steps;
+  final int next;
+  const _TrailMap({required this.steps, required this.next});
+
+  static const _palette = [
+    (HubColors.green, HubColors.greenEnd),
+    (HubColors.gold, HubColors.goldEnd),
+    (HubColors.terracotta, HubColors.terracottaEnd),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final color = step.done ? RaizTurTheme.forestGreen : (isNext ? const Color(0xFFC98A00) : RaizTurTheme.textMuted);
-    final status = step.done ? 'Feito' : (isNext ? 'Próxima etapa' : 'Ainda não começou');
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 44,
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: step.done ? RaizTurTheme.forestGreen : (isNext ? RaizTurTheme.amberLight : Colors.white),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: color, width: 2.5),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final cardW = w * (w < 500 ? 0.86 : 0.72);
+        final children = <Widget>[
+          _TrailEnd(icon: Icons.flag_rounded, label: 'Início da trilha', color: HubColors.green, left: true),
+          _TrailConnector(width: w, cardWidth: cardW, fromLeft: true, toLeft: true, walked: true, startAtMarker: true),
+        ];
+        for (var i = 0; i < steps.length; i++) {
+          final s = steps[i];
+          final left = i.isEven;
+          final c = _palette[i % _palette.length];
+          final isNext = i == next;
+          children.add(Align(
+            alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+            child: SizedBox(
+              width: cardW,
+              child: Column(
+                crossAxisAlignment: left ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                children: [
+                  if (isNext) const _HerePin(),
+                  HubCard(
+                    dense: true,
+                    minHeight: 120,
+                    icon: s.icon,
+                    outline: isNext ? HubColors.gold : null,
+                    leading: _StopMarker(number: i + 1, done: s.done, color: c.$2),
+                    title: s.title,
+                    description: s.description,
+                    color: c.$1,
+                    colorEnd: c.$2,
+                    badge: s.done ? 'Feito ✓' : (isNext ? 'Próxima etapa' : 'Ainda não começou'),
+                    onTap: s.onTap,
                   ),
-                  child: Center(
-                    child: step.done
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 24)
-                        : Text('$number', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color)),
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(width: 3, margin: const EdgeInsets.symmetric(vertical: 4), color: step.done ? RaizTurTheme.forestGreen : RaizTurTheme.borderMedium),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Material(
-                color: isNext ? const Color(0xFFFFFBF0) : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: isNext ? const Color(0xFFC98A00) : RaizTurTheme.borderMedium, width: isNext ? 2 : 1.2),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: step.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Icon(step.icon, color: RaizTurTheme.forestGreen, size: 24),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(step.title, style: FlowText.cardTitle)),
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(step.description, style: FlowText.cardText),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Icon(step.done ? Icons.check_circle_rounded : (isNext ? Icons.arrow_circle_right_rounded : Icons.radio_button_unchecked_rounded), size: 20, color: color),
-                            const SizedBox(width: 6),
-                            Flexible(child: Text(status, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color))),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(step.action,
-                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen, decoration: TextDecoration.underline)),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.arrow_forward_rounded, size: 20, color: RaizTurTheme.forestGreen),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          ));
+          final last = i == steps.length - 1;
+          children.add(_TrailConnector(
+            width: w,
+            cardWidth: cardW,
+            fromLeft: left,
+            toLeft: last ? left : !left,
+            walked: s.done,
+            endAtMarker: last,
+          ));
+        }
+        children.add(_TrailEnd(
+          icon: Icons.emoji_events_rounded,
+          label: 'Negócio pronto para receber turistas',
+          color: next < 0 ? HubColors.goldEnd : RaizTurTheme.textMuted,
+          left: (steps.length - 1).isEven,
+        ));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+      },
+    );
+  }
+}
+
+/// Marcador da parada: número, ou ✓ quando a etapa está feita.
+class _StopMarker extends StatelessWidget {
+  final int number;
+  final bool done;
+  final Color color;
+  const _StopMarker({required this.number, required this.done, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 6, offset: const Offset(0, 2))],
+      ),
+      child: Center(
+        child: done
+            ? Icon(Icons.check_rounded, color: color, size: 34)
+            : Text('$number', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: color)),
       ),
     );
   }
+}
+
+/// Alfinete "Você está aqui" sobre a próxima etapa.
+class _HerePin extends StatelessWidget {
+  const _HerePin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6, left: 6, right: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: RaizTurTheme.darkForest, borderRadius: BorderRadius.circular(20)),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.location_on_rounded, color: HubColors.gold, size: 20),
+          SizedBox(width: 4),
+          Text('Você está aqui', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Começo (bandeira) e fim (troféu) da trilha.
+class _TrailEnd extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool left;
+  const _TrailEnd({required this.icon, required this.label, required this.color, required this.left});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: Icon(icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(width: 8),
+            Flexible(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Trecho de trilha em curva entre duas paradas.
+class _TrailConnector extends StatelessWidget {
+  final double width;
+  final double cardWidth;
+  final bool fromLeft;
+  final bool toLeft;
+  final bool walked;
+  final bool startAtMarker;
+  final bool endAtMarker;
+  const _TrailConnector({
+    required this.width,
+    required this.cardWidth,
+    required this.fromLeft,
+    required this.toLeft,
+    required this.walked,
+    this.startAtMarker = false,
+    this.endAtMarker = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      width: width,
+      child: CustomPaint(
+        painter: _TrailPainter(
+          // a trilha passa pelo marcador de cada card (lado esquerdo do card)
+          fromX: startAtMarker ? 30 : (fromLeft ? 44 : width - cardWidth + 44),
+          toX: endAtMarker ? (toLeft ? 30 : width - 30) : (toLeft ? 44 : width - cardWidth + 44),
+          color: walked ? HubColors.green : RaizTurTheme.borderMedium,
+          dashed: !walked,
+        ),
+      ),
+    );
+  }
+}
+
+class _TrailPainter extends CustomPainter {
+  final double fromX;
+  final double toX;
+  final Color color;
+  final bool dashed;
+  _TrailPainter({required this.fromX, required this.toX, required this.color, required this.dashed});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(fromX, 0)
+      ..cubicTo(fromX, size.height * 0.6, toX, size.height * 0.4, toX, size.height);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    if (!dashed) {
+      canvas.drawPath(path, paint);
+      return;
+    }
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, (d + 10).clamp(0, metric.length)), paint);
+        d += 18;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrailPainter old) => old.fromX != fromX || old.toX != toX || old.color != color || old.dashed != dashed;
 }

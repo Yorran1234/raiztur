@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/credit_application.dart';
-import '../screens/credit_tracking_page.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 
 /// Componentes do padrão "cards + passo a passo" do RaizTur.
@@ -214,6 +213,7 @@ class FlowStepView extends StatelessWidget {
                   ),
                 ],
               ),
+              const FlowBreadcrumb(),
               if (step != null && totalSteps != null) ...[
                 const SizedBox(height: 4),
                 Padding(
@@ -319,7 +319,8 @@ class AnswerSummary extends StatelessWidget {
   }
 }
 
-/// Troca de etapa com deslocamento horizontal suave (avançar → da direita).
+/// Troca de etapa dentro de uma tela, com o mesmo deslocamento horizontal
+/// da navegação entre telas (ver kForwardEntersFromLeft).
 class FlowSwitcher extends StatelessWidget {
   final Object stepKey;
   final bool forward;
@@ -328,15 +329,16 @@ class FlowSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final enterFrom = (forward == kForwardEntersFromLeft) ? -1.0 : 1.0;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 240),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      duration: kFlowDuration,
+      switchInCurve: kFlowCurve,
+      switchOutCurve: kFlowCurve,
       transitionBuilder: (child, anim) {
         final incoming = child.key == ValueKey(stepKey);
-        final dx = (incoming ? 1 : -1) * (forward ? 0.12 : -0.12);
-        return FadeTransition(
-          opacity: anim,
+        // a nova etapa entra por um lado; a anterior sai pelo outro
+        final dx = incoming ? enterFrom : -enterFrom;
+        return ClipRect(
           child: SlideTransition(position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(anim), child: child),
         );
       },
@@ -491,24 +493,28 @@ class InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  const InfoRow({super.key, required this.icon, required this.label, required this.value});
+
+  /// Cor do texto e do ícone (ex.: branco dentro de um [HubPanel])
+  final Color? foreground;
+  const InfoRow({super.key, required this.icon, required this.label, required this.value, this.foreground});
 
   @override
   Widget build(BuildContext context) {
+    final fg = foreground;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: RaizTurTheme.forestGreen),
+          Icon(icon, size: 22, color: fg ?? RaizTurTheme.forestGreen),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 13.5, color: RaizTurTheme.textMuted)),
+                Text(label, style: TextStyle(fontSize: 13.5, fontWeight: fg == null ? null : FontWeight.w600, color: fg?.withValues(alpha: 0.85) ?? RaizTurTheme.textMuted)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
+                Text(value, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: fg ?? RaizTurTheme.textDark)),
               ],
             ),
           ),
@@ -538,60 +544,280 @@ class PlainCard extends StatelessWidget {
   }
 }
 
-/// Topo das telas iniciais: marca + botão de conta com texto.
-class AppHomeHeader extends StatelessWidget {
-  final VoidCallback onAccount;
-  const AppHomeHeader({super.key, required this.onAccount});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
-      child: Row(
-        children: [
-          RaizTurTheme.buildLogo(size: 40, radius: 10),
-          const SizedBox(width: 10),
-          const Flexible(child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: 'raiz', style: TextStyle(color: RaizTurTheme.forestGreen)),
-              TextSpan(text: 'tur', style: TextStyle(color: Color(0xFFC98A00))),
-            ]),
-            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -0.5),
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-          )),
-          const Spacer(),
-          ValueListenableBuilder<List<CreditApplication>>(
-            valueListenable: ProposalNotifier.proposals,
-            builder: (context, apps, _) => IconButton(
-              tooltip: apps.isEmpty ? 'Avisos' : 'Avisos: ${apps.length} pedido(s) de crédito',
-              onPressed: () => CreditTrackingPage.open(context),
-              iconSize: 28,
-              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: Badge(
-                isLabelVisible: apps.isNotEmpty,
-                label: Text('${apps.length}'),
-                backgroundColor: const Color(0xFFC98A00),
-                child: Icon(apps.isEmpty ? Icons.notifications_none_rounded : Icons.notifications_active_rounded, color: RaizTurTheme.forestGreen),
-              ),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: onAccount,
-            icon: const Icon(Icons.account_circle_outlined, size: 26),
-            label: Text(MediaQuery.sizeOf(context).width < 420 ? 'Conta' : 'Minha conta', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            style: TextButton.styleFrom(foregroundColor: RaizTurTheme.forestGreen, minimumSize: const Size(48, 48)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Formata reais: 12500 -> "R$ 12.500"
 String formatReais(num value, {bool cents = false}) {
   final fixed = value.toStringAsFixed(cents ? 2 : 0);
   final parts = fixed.split('.');
   final intPart = parts[0].replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.');
   return cents ? 'R\$ $intPart,${parts[1]}' : 'R\$ $intPart';
+}
+
+/// Caminho percorrido: "Início › Crédito › Pedir crédito". Tocar volta até ali.
+class FlowBreadcrumb extends StatelessWidget {
+  const FlowBreadcrumb({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = FlowEntryScope.maybeOf(context);
+    final c = FlowController.instance;
+    final session = c.current;
+    if (entry == null || session == null) return const SizedBox.shrink();
+    final index = session.stack.indexOf(entry);
+    if (index < 0) return const SizedBox.shrink();
+
+    final crumbs = <(String, VoidCallback?)>[
+      ('Início', c.goHome),
+      for (var i = 0; i <= index; i++) (i == 0 ? session.title : session.stack[i].title, i == index ? null : () => c.popTo(i)),
+    ];
+    const sep = Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.chevron_right_rounded, size: 16, color: RaizTurTheme.textMuted));
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 12, top: 2, bottom: 2),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (var i = 0; i < crumbs.length; i++) ...[
+            if (i > 0) sep,
+            crumbs[i].$2 == null
+                ? Text(crumbs[i].$1, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark))
+                : InkWell(
+                    onTap: crumbs[i].$2,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                      child: Text(crumbs[i].$1,
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: RaizTurTheme.forestGreen, decoration: TextDecoration.underline)),
+                    ),
+                  ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Cores dos cards de funcionalidade, tiradas da marca RaizTur:
+/// verde floresta, dourado do sol ("tur") e terracota do Cerrado.
+/// Cada par vai do tom principal ao mais escuro, num degradê suave.
+class HubColors {
+  static const green = Color(0xFF1E8A4A);
+  static const greenEnd = Color(0xFF0A4A27);
+  static const gold = Color(0xFFF7BC2F);
+  static const goldEnd = Color(0xFFDB8606);
+  static const terracotta = Color(0xFFCC5F2E);
+  static const terracottaEnd = Color(0xFF8F3616);
+}
+
+/// Card grande de cor sólida para escolher uma funcionalidade.
+/// O texto fica branco ou verde-escuro conforme o fundo, para ter contraste.
+class HubCard extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final Color color;
+  final Color? colorEnd;
+  final VoidCallback onTap;
+  final String? badge;
+
+  /// Altura mínima (a tela inicial calcula para os três cards caberem juntos)
+  final double minHeight;
+
+  /// Substitui o ícone (ex.: logo do banco numa placa branca)
+  final Widget? leading;
+
+  /// Versão mais compacta (ex.: paradas da trilha da jornada)
+  final bool dense;
+
+  /// Contorno de destaque (ex.: próxima etapa da trilha)
+  final Color? outline;
+  const HubCard({super.key, required this.icon, required this.title, required this.description, required this.color, this.colorEnd, required this.onTap, this.badge, this.minHeight = 168, this.leading, this.dense = false, this.outline});
+
+  @override
+  State<HubCard> createState() => _HubCardState();
+}
+
+class _HubCardState extends State<HubCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = widget.color.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+    final end = widget.colorEnd ?? widget.color;
+    final light = Color.lerp(widget.color, Colors.white, 0.07)!;
+    final dense = widget.dense;
+    final radius = BorderRadius.circular(dense ? 24 : 28);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: AnimatedScale(
+        // feedback imediato ao tocar
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            // degradê em três tons: luz no canto de cima, cor, sombra embaixo
+            gradient: LinearGradient(colors: [light, widget.color, end], stops: const [0, 0.45, 1], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            // sombra colorida longa + sombra curta de contato (efeito de relevo)
+            boxShadow: [
+              BoxShadow(color: end.withValues(alpha: _pressed ? 0.30 : 0.42), blurRadius: _pressed ? 12 : 26, offset: Offset(0, _pressed ? 5 : 12), spreadRadius: -6),
+              BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 2)),
+            ],
+          ),
+          foregroundDecoration: widget.outline == null ? null : BoxDecoration(borderRadius: radius, border: Border.all(color: widget.outline!, width: 4)),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                // brilho de luz no topo
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.0)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.center,
+                      ),
+                    ),
+                  ),
+                ),
+                // círculo de luz (sol) no canto
+                Positioned(
+                  top: dense ? -50 : -70,
+                  right: dense ? -40 : -50,
+                  child: Container(
+                    width: dense ? 130 : 180,
+                    height: dense ? 130 : 180,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.0)]),
+                    ),
+                  ),
+                ),
+                // ícone grande e transparente ao fundo
+                Positioned(
+                  right: dense ? -14 : -18,
+                  bottom: dense ? -22 : -30,
+                  child: Transform.rotate(angle: -0.18, child: Icon(widget.icon, size: dense ? 96 : 140, color: fg.withValues(alpha: 0.09))),
+                ),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: radius,
+                    splashColor: fg.withValues(alpha: 0.12),
+                    highlightColor: fg.withValues(alpha: 0.05),
+                    onTapDown: (_) => setState(() => _pressed = true),
+                    onTapCancel: () => setState(() => _pressed = false),
+                    onTap: () {
+                      setState(() => _pressed = false);
+                      widget.onTap();
+                    },
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: widget.minHeight),
+                      child: Padding(
+                        padding: EdgeInsets.all(dense ? 16 : 22),
+                        child: Row(
+                          children: [
+                            widget.leading ??
+                                Container(
+                                  width: dense ? 56 : 72,
+                                  height: dense ? 56 : 72,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(dense ? 16 : 20),
+                                    gradient: LinearGradient(
+                                      colors: [fg.withValues(alpha: 0.26), fg.withValues(alpha: 0.10)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    border: Border.all(color: fg.withValues(alpha: 0.28)),
+                                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 10, offset: const Offset(0, 4))],
+                                  ),
+                                  child: Icon(widget.icon, color: fg, size: dense ? 32 : 40),
+                                ),
+                            SizedBox(width: dense ? 12 : 18),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(widget.title,
+                                      style: TextStyle(
+                                        fontSize: dense ? 19 : 23,
+                                        height: 1.15,
+                                        fontWeight: FontWeight.w900,
+                                        color: fg,
+                                        shadows: fg == Colors.white ? [Shadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 6, offset: const Offset(0, 1))] : null,
+                                      )),
+                                  const SizedBox(height: 6),
+                                  Text(widget.description, style: TextStyle(fontSize: dense ? 14.5 : 15.5, height: 1.3, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.92))),
+                                  if (widget.badge != null) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: fg,
+                                        borderRadius: BorderRadius.circular(12),
+                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 6, offset: const Offset(0, 2))],
+                                      ),
+                                      child: Text(widget.badge!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: end)),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // seta dentro de um círculo
+                            Container(
+                              width: dense ? 36 : 44,
+                              height: dense ? 36 : 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: fg.withValues(alpha: 0.18), border: Border.all(color: fg.withValues(alpha: 0.25))),
+                              child: Icon(Icons.arrow_forward_rounded, color: fg, size: dense ? 20 : 24),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Painel de informação no mesmo padrão visual dos cards da tela inicial
+/// ([HubCard]): degradê da marca, cantos bem arredondados e sombra suave.
+/// Não é tocável; o conteúdo usa [HubPanel.foregroundOf] para ter contraste.
+class HubPanel extends StatelessWidget {
+  final Color color;
+  final Color? colorEnd;
+  final Widget child;
+  const HubPanel({super.key, required this.color, this.colorEnd, required this.child});
+
+  /// Branco ou verde-escuro, conforme o fundo
+  static Color foregroundOf(Color c) => c.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+
+  @override
+  Widget build(BuildContext context) {
+    final end = colorEnd ?? color;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.07)!, color, end], stops: const [0, 0.45, 1], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          boxShadow: [
+            BoxShadow(color: end.withValues(alpha: 0.42), blurRadius: 26, offset: const Offset(0, 12), spreadRadius: -6),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 2)),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
 }

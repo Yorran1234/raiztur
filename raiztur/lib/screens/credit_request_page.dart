@@ -4,6 +4,7 @@ import '../models/credit_application.dart';
 import '../models/credit_documents.dart';
 import '../models/credit_offer.dart';
 import '../models/property_profile.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/bank_logo.dart';
 import '../widgets/flow_ui.dart';
@@ -21,8 +22,8 @@ class CreditRequestPage extends StatefulWidget {
 
   const CreditRequestPage({super.key, required this.offer, this.initialAmount});
 
-  static Future<void> open(BuildContext context, CreditOffer offer, {double? initialAmount}) {
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => CreditRequestPage(offer: offer, initialAmount: initialAmount)));
+  static void open(BuildContext context, CreditOffer offer, {double? initialAmount}) {
+    FlowNav.push(context, id: 'pedido', title: 'Pedir crédito', builder: (_) => CreditRequestPage(offer: offer, initialAmount: initialAmount));
   }
 
   @override
@@ -90,7 +91,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
   void _back() {
     switch (_step) {
       case _Step.amount:
-        Navigator.of(context).pop();
+        FlowNav.close(context);
       case _Step.customAmount:
         _go(_Step.amount, forward: false);
       case _Step.installments:
@@ -112,8 +113,9 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
       case _Step.review:
         _go(_Step.docsCheck, forward: false);
       case _Step.sending:
+        break;
       case _Step.done:
-        Navigator.of(context).pop();
+        FlowNav.close(context);
     }
   }
 
@@ -142,15 +144,24 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _step == _Step.amount || _step == _Step.done,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _step != _Step.sending) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: '$_step$_docIndex', forward: _forward, child: _buildStep())),
-      ),
+    FlowNav.onBack(context, () {
+      if (_step == _Step.amount || _step == _Step.done) return false;
+      if (_step != _Step.sending) _back();
+      return true;
+    });
+    FlowNav.reportStatus(context, switch (_step) {
+      _Step.amount || _Step.customAmount => 'Passo 1 de 7',
+      _Step.installments => 'Passo 2 de 7',
+      _Step.grace => 'Passo 3 de 7',
+      _Step.result => 'Passo 4 de 7',
+      _Step.docs => 'Documentos (${_docIndex + 1} de ${_reqs.length})',
+      _Step.docsCheck => 'Passo 6 de 7',
+      _Step.review => 'Passo 7 de 7',
+      _Step.sending || _Step.done => null,
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_step$_docIndex', forward: _forward, child: _buildStep())),
     );
   }
 
@@ -421,10 +432,10 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
             PrimaryButton(
               label: 'Acompanhar meu pedido',
               icon: Icons.timeline_rounded,
-              onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const CreditTrackingPage())),
+              onPressed: () => FlowNav.replace(context, id: 'acompanhamento', title: 'Meus pedidos', builder: (_) => const CreditTrackingPage()),
             ),
             const SizedBox(height: 10),
-            SecondaryButton(label: 'Voltar ao início', icon: Icons.home_outlined, onPressed: () => Navigator.of(context).pop()),
+            SecondaryButton(label: 'Voltar', icon: Icons.arrow_back_rounded, onPressed: () => FlowNav.close(context)),
           ],
         );
     }
@@ -559,7 +570,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
             },
           ),
           const SizedBox(height: 10),
-          SecondaryButton(label: 'Voltar depois', icon: Icons.schedule_rounded, onPressed: () => Navigator.of(context).pop()),
+          SecondaryButton(label: 'Voltar depois', icon: Icons.schedule_rounded, onPressed: () => FlowNav.close(context)),
         ],
         const SizedBox(height: 12),
         const HelpTip('Esta lista é uma orientação. Na análise, o banco pode pedir outros documentos.', icon: Icons.info_outline_rounded),

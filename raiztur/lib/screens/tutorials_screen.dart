@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/tutorial_video.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
 import '../widgets/video_player_dialog.dart';
 
@@ -57,15 +57,14 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.home,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(_View.home, forward: false);
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: '$_view$_category', forward: _forward, child: _build())),
-      ),
+    FlowNav.onBack(context, () {
+      if (_view == _View.home) return false;
+      _go(_View.home, forward: false);
+      return true;
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_view$_category', forward: _forward, child: _build())),
     );
   }
 
@@ -128,19 +127,12 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
   }
 
   Widget _buildHome() {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    return FlowStepView(
+      activity: 'APRENDER',
+      title: 'Aulas para o seu negócio',
+      subtitle: 'O que você quer aprender?',
+      onBack: () => FlowNav.exit(context),
       children: [
-        AppHomeHeader(onAccount: () => AuthModal.show(context)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Aulas para o seu negócio', style: FlowText.title),
-              const SizedBox(height: 6),
-              const Text('O que você quer aprender?', style: FlowText.subtitle),
-              const SizedBox(height: 18),
               if (mockTutorialVideos.isNotEmpty)
                 ChoiceCard(
                   icon: Icons.play_circle_outline_rounded,
@@ -173,9 +165,6 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                 },
               ),
               ChoiceCard(icon: Icons.search_rounded, title: 'Procurar uma aula', description: 'Digite um assunto', onTap: () => _go(_View.search)),
-            ],
-          ),
-        ),
       ],
     );
   }

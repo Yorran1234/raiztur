@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/bank_logo.dart';
 import '../widgets/flow_ui.dart';
@@ -9,8 +10,7 @@ import '../widgets/flow_ui.dart';
 class CreditTrackingPage extends StatelessWidget {
   const CreditTrackingPage({super.key});
 
-  static Future<void> open(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreditTrackingPage()));
+  static void open(BuildContext context) => FlowNav.push(context, id: 'acompanhamento', title: 'Meus pedidos', builder: (_) => const CreditTrackingPage());
 
   static const _steps = ['Pedido enviado', 'Análise do banco', 'Vistoria na propriedade', 'Dinheiro liberado'];
 
@@ -49,7 +49,7 @@ class CreditTrackingPage extends StatelessWidget {
                       color: RaizTurTheme.textMuted,
                       title: 'Você ainda não pediu crédito',
                       message: 'Escolha uma linha de crédito, simule as parcelas e envie o pedido. Ele vai aparecer aqui.',
-                      actions: [PrimaryButton(label: 'Ver linhas de crédito', icon: Icons.credit_card_rounded, onPressed: () => Navigator.of(context).pop())],
+                      actions: [PrimaryButton(label: 'Ver linhas de crédito', icon: Icons.credit_card_rounded, onPressed: () => FlowNav.close(context))],
                     ),
                   ),
                 ],
@@ -59,7 +59,7 @@ class CreditTrackingPage extends StatelessWidget {
               activity: 'MEUS PEDIDOS',
               title: 'Seus pedidos de crédito',
               subtitle: 'Veja em que etapa está cada pedido.',
-              onBack: () => Navigator.of(context).pop(),
+              onBack: () => FlowNav.close(context),
               children: apps.map((a) => _ApplicationCard(app: a, current: stepFor(a.status))).toList(),
             );
           },
@@ -71,7 +71,7 @@ class CreditTrackingPage extends StatelessWidget {
   Widget _backBar(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => FlowNav.close(context),
           icon: const Icon(Icons.arrow_back_rounded),
           label: const Text('Voltar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           style: TextButton.styleFrom(foregroundColor: RaizTurTheme.forestGreen, minimumSize: const Size(48, 48)),

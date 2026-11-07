@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class PropertyProfile {
   final String id;
   final String name;
@@ -148,3 +150,9 @@ final List<PropertyProfile> initialMockProperties = [
   ),
 ];
 
+
+/// Propriedade escolhida, compartilhada entre Pousada e Perfil.
+class PropertySelection {
+  static final ValueNotifier<int> index = ValueNotifier(0);
+  static PropertyProfile get current => initialMockProperties[index.value.clamp(0, initialMockProperties.length - 1)];
+}

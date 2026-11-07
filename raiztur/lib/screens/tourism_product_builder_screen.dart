@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_service.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/flow_ui.dart';
 import 'credit_request_page.dart';
@@ -304,9 +305,21 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
 
   @override
   Widget build(BuildContext context) {
+    FlowNav.onBack(context, () {
+      if (_step == _Step.produce) return false;
+      if (_step == _Step.analyzing || _step == _Step.visualizing) return true;
+      _back();
+      return true;
+    });
+    const numbers = {
+      _Step.produce: 1, _Step.visitors: 2, _Step.time: 3, _Step.invest: 4, _Step.city: 5,
+      _Step.area: 6, _Step.capture: 6, _Step.concepts: 7, _Step.result: 8,
+    };
+    final n = numbers[_step];
+    FlowNav.reportStatus(context, n == null || (n == 1 && _produces.isEmpty) ? null : 'Passo $n de $_totalSteps');
     return Scaffold(
       backgroundColor: RaizTurTheme.background,
-      body: SafeArea(child: FlowSwitcher(stepKey: '$_step${_error != null}', forward: _forward, child: _buildStep())),
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_step${_error != null}', forward: _forward, child: _buildStep())),
     );
   }
 
@@ -330,6 +343,7 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
           totalSteps: _totalSteps,
           title: 'O que você produz ou tem na propriedade?',
           subtitle: 'Pode marcar mais de um. A IA usa isso para criar passeios com a sua cara.',
+          onBack: () => FlowNav.exit(context),
           primaryLabel: 'Continuar',
           onPrimary: hasAny ? () => _go(_Step.visitors) : null,
           children: [

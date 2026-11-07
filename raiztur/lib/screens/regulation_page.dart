@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/journey.dart';
 import '../models/regulation.dart';
+import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/flow_ui.dart';
 
@@ -11,14 +12,14 @@ import '../widgets/flow_ui.dart';
 class RegulationPage extends StatefulWidget {
   const RegulationPage({super.key});
 
-  static Future<void> open(BuildContext context) {
+  static void open(BuildContext context) {
     JourneyStore.visit('regulamentacao');
     // Aproveita as respostas do diagnóstico, sem perguntar de novo
     if (RegulationStore.activities.value.isEmpty) {
       final fromJourney = JourneyStore.regulationActivities();
       if (fromJourney.isNotEmpty) RegulationStore.activities.value = fromJourney;
     }
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegulationPage()));
+    FlowNav.push(context, id: 'regulamentacao', title: 'Regulamentação', builder: (_) => const RegulationPage());
   }
 
   @override
@@ -43,11 +44,11 @@ class _RegulationPageState extends State<RegulationPage> {
   void _back() {
     switch (_view) {
       case _View.activities:
-        Navigator.of(context).pop();
+        FlowNav.close(context);
       case _View.operating:
         _go(_View.activities, forward: false);
       case _View.list:
-        Navigator.of(context).pop();
+        FlowNav.close(context);
       case _View.item:
         _go(_View.list, forward: false);
     }
@@ -63,15 +64,14 @@ class _RegulationPageState extends State<RegulationPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _view == _View.list || _view == _View.activities,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(child: FlowSwitcher(stepKey: '$_view${_item?.id}', forward: _forward, child: _build())),
-      ),
+    FlowNav.onBack(context, () {
+      if (_view == _View.list || _view == _View.activities) return false;
+      _back();
+      return true;
+    });
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(bottom: false, child: FlowSwitcher(stepKey: '$_view${_item?.id}', forward: _forward, child: _build())),
     );
   }
 

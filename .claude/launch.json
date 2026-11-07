@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "raiztur-web",
+      "runtimeExecutable": "flutter",
+      "runtimeArgs": ["run", "--release", "-d", "web-server", "--web-port", "8085", "--web-hostname", "localhost"],
+      "cwd": "raiztur",
+      "port": 8085
+    }
+  ]
+}
