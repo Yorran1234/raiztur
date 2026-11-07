@@ -78,7 +78,7 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                   ),
                   const SizedBox(height: 4),
 
-                  // Título Principal
+                  // Título Principal Conciso
                   const Text(
                     'Conhecimento para fazer seu\nnegócio florescer',
                     style: TextStyle(
@@ -89,61 +89,32 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                       height: 1.15,
                     ),
                   ),
-                  const SizedBox(height: 6),
 
-                  // Subtítulo
-                  const Text(
-                    'Aulas práticas e gratuitas, criadas por quem entende do turismo rural.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF6B7E74),
-                      height: 1.3,
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   // 3. Card Destaque Hero: "CONTINUE APRENDENDO" com paisagem verde rural
                   _buildHeroContinueLearningCard(),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
 
                   // 4. Seção "Explore as aulas" + Campo de Busca Clean
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Explore as\naulas',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF133625),
-                                letterSpacing: -0.4,
-                                height: 1.1,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Conteúdo novo\ntoda semana',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Color(0xFF718078),
-                                height: 1.25,
-                              ),
-                            ),
-                          ],
+                      const Text(
+                        'Explore as aulas',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF133625),
+                          letterSpacing: -0.4,
                         ),
                       ),
+                      const SizedBox(width: 14),
                       // Input de Busca em Pill Arredondado
                       Expanded(
-                        flex: 2,
                         child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
@@ -151,17 +122,17 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.search_rounded, size: 20, color: Color(0xFF718078)),
-                              const SizedBox(width: 8),
+                              const Icon(Icons.search_rounded, size: 18, color: Color(0xFF718078)),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: TextField(
                                   controller: _searchController,
-                                  style: const TextStyle(fontSize: 13, color: Color(0xFF133625)),
+                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF133625)),
                                   decoration: const InputDecoration(
-                                    hintText: 'Buscar aula',
+                                    hintText: 'Buscar aula...',
                                     border: InputBorder.none,
                                     isDense: true,
-                                    hintStyle: TextStyle(color: Color(0xFF9EABA3), fontSize: 13),
+                                    hintStyle: TextStyle(color: Color(0xFF9EABA3), fontSize: 12),
                                   ),
                                   onChanged: (val) => setState(() => _searchQuery = val),
                                 ),
@@ -538,54 +509,65 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
             ),
           ),
 
-          // Informações da Aula
+          // Informações da Aula (Limpo, sem excesso de texto)
           Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  video.title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF133625),
-                    letterSpacing: -0.3,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  video.description,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF718078),
-                    height: 1.3,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${video.channelName} • ${video.views}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF105B2C),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        video.title,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF133625),
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Text(
-                      video.publishedAgo,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF9EABA3),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${video.channelName} • ${video.views}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF105B2C),
+                        ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => VideoPlayerDialog.show(context, video),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF5EE),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  ],
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF105B2C)),
+                        SizedBox(width: 3),
+                        Text(
+                          'Assistir',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF105B2C),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

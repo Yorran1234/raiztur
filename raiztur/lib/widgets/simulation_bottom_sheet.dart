@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/credit_application.dart';
 import '../models/credit_offer.dart';
 import '../models/property_profile.dart';
 import '../services/api_service.dart';
@@ -471,21 +472,40 @@ class _SimulationBottomSheetState extends State<SimulationBottomSheet> {
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    Navigator.pop(context);
+    // Salva referências do Navigator e ScaffoldMessenger antes de fechar a bottom sheet
+    final navigator = Navigator.of(context, rootNavigator: false);
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final parentContext = navigator.context;
+    final currentOffer = widget.offer;
+    final property = initialMockProperties.first;
+    final requestedAmount = _requestedAmount;
+    final installments = _installments;
+    final estimatedMonthly = _estimatedMonthlyPayment;
 
-    // Abre diálogo de sucesso/dossiê com parâmetros nomeados exigidos
+    // Fecha a bottom sheet de simulação
+    navigator.pop();
+
+    // Abre diálogo de sucesso/dossiê usando o contexto do pai que permanece montado
     CreditDossierDialog.show(
-      context: context,
-      offer: widget.offer,
-      property: initialMockProperties.first,
-      requestedAmount: _requestedAmount,
-      installments: _installments,
-      estimatedMonthly: _estimatedMonthlyPayment,
+      context: parentContext,
+      offer: currentOffer,
+      property: property,
+      requestedAmount: requestedAmount,
+      installments: installments,
+      estimatedMonthly: estimatedMonthly,
       onConfirmSubmission: () {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        ProposalNotifier.addProposal(
+          offerId: currentOffer.id,
+          bankName: currentOffer.bankName,
+          lineName: currentOffer.lineName,
+          requestedAmount: requestedAmount,
+          installments: installments,
+          monthlyPayment: estimatedMonthly,
+        );
+        scaffoldMessenger.showSnackBar(
           const SnackBar(
             backgroundColor: RaizTurTheme.forestGreen,
+            behavior: SnackBarBehavior.floating,
             content: Text('Proposta enviada com sucesso para o banco parceiro!'),
           ),
         );

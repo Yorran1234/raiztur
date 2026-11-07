@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class CreditApplication {
   final String id;
   final String protocol;
@@ -90,45 +92,54 @@ class ApplicationDocument {
   }
 }
 
-// Propostas ativas para o usuário acompanhar no MVP
-final List<CreditApplication> mockCreditApplications = [
-  CreditApplication(
-    id: 'app_001',
-    protocol: 'SIC-RV-2026-8942',
-    offerId: 'sicredi_eco',
-    bankName: 'Sicredi Cooperativa',
-    lineName: 'EcoCrédito Turismo',
-    requestedAmount: 80000.0,
-    installments: 60,
-    monthlyPayment: 1773.33,
-    status: 'EM_ANALISE',
-    createdAt: DateTime.now().subtract(const Duration(days: 2)),
-    purpose: 'Retrofit Completo de Chalés e Banheiros',
-    requiredDocuments: const [
-      ApplicationDocument(
-        title: 'Documento Pessoal (RG / CNH)',
-        description: 'Documento com foto do produtor rural proponente',
-        isUploaded: true,
-        uploadedFileName: 'cnh_carlos_andrade.pdf',
-      ),
-      ApplicationDocument(
-        title: 'Comprovante da Propriedade (CAR / ITR)',
-        description: 'Cadastro Ambiental Rural ou Escritura/Contrato',
-        isUploaded: true,
-        uploadedFileName: 'car_recanto_verde_rio_verde.pdf',
-      ),
-      ApplicationDocument(
-        title: 'Dossiê Técnico RaizTur',
-        description: 'Plano de negócios, projeto arquitetônico e ROI gerado pela IA',
-        isUploaded: true,
-        uploadedFileName: 'dossie_executivo_recanto_verde_v1.pdf',
-      ),
-      ApplicationDocument(
-        title: 'CAF / DAP (Declaração de Aptidão)',
-        description: 'Cadastro Nacional da Agricultura Familiar (opcional para taxa subsidiada)',
-        isUploaded: false,
-      ),
-    ],
-  ),
-];
+// Lista de propostas ativas (inicia vazia até o usuário enviar uma proposta)
+final List<CreditApplication> mockCreditApplications = [];
+
+// Gerenciador reativo de propostas para notificações em tempo real
+class ProposalNotifier {
+  static final ValueNotifier<List<CreditApplication>> proposals =
+      ValueNotifier<List<CreditApplication>>([]);
+
+  static bool get hasActiveProposals => proposals.value.isNotEmpty;
+
+  static void addProposal({
+    required String offerId,
+    required String bankName,
+    required String lineName,
+    required double requestedAmount,
+    required int installments,
+    required double monthlyPayment,
+  }) {
+    final randomProtocolNumber = 1000 + (DateTime.now().millisecondsSinceEpoch % 8999);
+    final newApp = CreditApplication(
+      id: 'app_${DateTime.now().millisecondsSinceEpoch}',
+      protocol: 'RAIZ-$randomProtocolNumber',
+      offerId: offerId,
+      bankName: bankName,
+      lineName: lineName,
+      requestedAmount: requestedAmount,
+      installments: installments,
+      monthlyPayment: monthlyPayment,
+      status: 'EM_ANALISE',
+      createdAt: DateTime.now(),
+      purpose: 'Retrofit e modernização da propriedade rural',
+      requiredDocuments: const [
+        ApplicationDocument(
+          title: 'Documento Pessoal (RG / CNH)',
+          description: 'Documento com foto do produtor rural proponente',
+          isUploaded: true,
+          uploadedFileName: 'documento_titular.pdf',
+        ),
+        ApplicationDocument(
+          title: 'Dossiê Técnico RaizTur IA',
+          description: 'Projeto arquitetônico e viabilidade econômica',
+          isUploaded: true,
+          uploadedFileName: 'dossie_ia_raiztur.pdf',
+        ),
+      ],
+    );
+    mockCreditApplications.insert(0, newApp);
+    proposals.value = List.from(mockCreditApplications);
+  }
+}
 

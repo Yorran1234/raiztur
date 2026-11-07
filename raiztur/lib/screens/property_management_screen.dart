@@ -219,47 +219,6 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
 
             const SizedBox(height: 24),
 
-            // Seção: Ações Rápidas
-            const Text(
-              'Ações rápidas',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF133625),
-                letterSpacing: -0.4,
-              ),
-            ),
-            const SizedBox(height: 3),
-            const Text(
-              'O que você deseja fazer hoje?',
-              style: TextStyle(fontSize: 12, color: Color(0xFF718078)),
-            ),
-
-            const SizedBox(height: 12),
-
-            _buildActionItem(
-              icon: Icons.auto_awesome_rounded,
-              title: 'Nova Reforma IA',
-              subtitle: 'Visualize uma transformação',
-              onTap: () {},
-            ),
-            const SizedBox(height: 10),
-            _buildActionItem(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'Simular Crédito',
-              subtitle: 'Encontre a melhor condição',
-              onTap: () {},
-            ),
-            const SizedBox(height: 10),
-            _buildActionItem(
-              icon: Icons.bar_chart_rounded,
-              title: 'Acompanhar Propostas',
-              subtitle: 'Veja o andamento das solicitações bancárias',
-              onTap: () => CreditTrackingModal.show(context),
-            ),
-
-            const SizedBox(height: 24),
-
             // Atividades Rurais & Vocação Turística (informação original integrada)
             const Text(
               'Atividades & Vocação Turística',
@@ -533,61 +492,6 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildActionItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5EDE8), width: 1.1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF5EE),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: const Color(0xFF105B2C), size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF133625),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF718078)),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFFCBDACD)),
-          ],
-        ),
       ),
     );
   }

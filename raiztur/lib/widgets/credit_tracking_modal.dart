@@ -24,7 +24,7 @@ class _CreditTrackingModalState extends State<CreditTrackingModal> {
   @override
   void initState() {
     super.initState();
-    _applications = List.from(mockCreditApplications);
+    _applications = List.from(ProposalNotifier.proposals.value);
   }
 
   @override
@@ -88,21 +88,63 @@ class _CreditTrackingModalState extends State<CreditTrackingModal> {
 
           const Divider(height: 1, color: RaizTurTheme.borderLight),
 
-          // Lista de propostas
+          // Lista de propostas ou estado vazio
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _applications.length,
-              itemBuilder: (context, index) {
-                final app = _applications[index];
-                return ProposalTrackingCard(
-                  title: 'Acompanhe sua proposta',
-                  subtitle: '${app.lineName} • ${app.bankName}',
-                  currentStep: _mapStatusToStep(app.status),
-                  onDetails: () {},
-                );
-              },
-            ),
+            child: _applications.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF1F5F2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.description_outlined,
+                              size: 40,
+                              color: Color(0xFF718078),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Nenhuma proposta em andamento',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF133625),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Simule uma linha de crédito no marketplace e solicite para acompanhar o andamento da análise aqui.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF718078),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _applications.length,
+                    itemBuilder: (context, index) {
+                      final app = _applications[index];
+                      return ProposalTrackingCard(
+                        title: 'Acompanhe sua proposta',
+                        subtitle: '${app.lineName} • ${app.bankName}',
+                        currentStep: _mapStatusToStep(app.status),
+                        onDetails: () {},
+                      );
+                    },
+                  ),
           ),
         ],
       ),
