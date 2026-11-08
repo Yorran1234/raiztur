@@ -30,7 +30,7 @@ class CreditRequestPage extends StatefulWidget {
   State<CreditRequestPage> createState() => _CreditRequestPageState();
 }
 
-enum _Step { amount, customAmount, installments, grace, result, docs, docsCheck, review, sending, done }
+enum _Step { amount, installments, grace, result, docs, docsCheck, review, sending, done }
 
 class _CreditRequestPageState extends State<CreditRequestPage> {
   static const _minAmount = 5000.0;
@@ -70,8 +70,13 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
 
   // ---- Mesmas fórmulas do simulador anterior ----
   double get _annualRate {
-    final clean = offer.interestRate.replaceAll('%', '').replaceAll(' a.a.', '').replaceAll(',', '.').trim();
-    return double.tryParse(clean) ?? 4.0;
+    // lê a taxa do card: "5% a.a. + INPC", "0,58% a.m.", "4,5% ao ano"...
+    final text = offer.interestRate.toLowerCase();
+    final match = RegExp(r'(\d+(?:[.,]\d+)?)\s*%').firstMatch(text);
+    final value = match == null ? null : double.tryParse(match.group(1)!.replaceAll(',', '.'));
+    if (value == null) return 4.0;
+    final monthly = text.contains('a.m') || text.contains('ao mês') || text.contains('ao mes');
+    return monthly ? value * 12 : value;
   }
 
   double _monthly(double amount, int n) {
@@ -92,8 +97,6 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
     switch (_step) {
       case _Step.amount:
         FlowNav.close(context);
-      case _Step.customAmount:
-        _go(_Step.amount, forward: false);
       case _Step.installments:
         _go(_Step.amount, forward: false);
       case _Step.grace:
@@ -137,7 +140,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
 
   List<FlowAnswer> get _answers => [
         FlowAnswer('Linha', '${offer.lineName} • ${offer.bankName}'),
-        if (_amount != null && _step.index > _Step.customAmount.index) FlowAnswer('Valor', formatReais(_amount!), onEdit: () => _go(_Step.amount, forward: false)),
+        if (_amount != null && _step.index > _Step.amount.index) FlowAnswer('Valor', formatReais(_amount!), onEdit: () => _go(_Step.amount, forward: false)),
         if (_installments != null && _step.index > _Step.installments.index) FlowAnswer('Parcelas', '$_installments vezes', onEdit: () => _go(_Step.installments, forward: false)),
         if (_grace != null && _step.index > _Step.grace.index) FlowAnswer('Carência', _grace! ? 'Sim' : 'Não', onEdit: () => _go(_Step.grace, forward: false)),
       ];
@@ -150,7 +153,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
       return true;
     });
     FlowNav.reportStatus(context, switch (_step) {
-      _Step.amount || _Step.customAmount => 'Passo 1 de 7',
+      _Step.amount => 'Passo 1 de 7',
       _Step.installments => 'Passo 2 de 7',
       _Step.grace => 'Passo 3 de 7',
       _Step.result => 'Passo 4 de 7',
@@ -169,46 +172,14 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
     const activity = 'PEDIR CRÉDITO';
     switch (_step) {
       case _Step.amount:
-        final suggested = widget.initialAmount != null ? _round5k(widget.initialAmount!) : null;
-        final options = <double>{if (suggested != null) suggested, 10000, 20000, 50000, 100000, 150000}.toList();
+        final steps = ((_maxAmount - _minAmount) / 5000).round().clamp(1, 59);
         return FlowStepView(
           activity: activity,
           step: 1,
           totalSteps: 7,
           title: 'Quanto dinheiro você precisa?',
-          subtitle: 'Toque no valor mais perto do que você precisa. Dá para ajustar depois.',
+          subtitle: 'Arraste a bolinha ou use os botões de menos e mais. Dá para ajustar depois.',
           answers: [FlowAnswer('Linha', '${offer.lineName} • ${offer.bankName}')],
-          onBack: _back,
-          children: [
-            ...options.map((v) => ChoiceCard(
-                  icon: v == suggested ? Icons.auto_awesome_rounded : Icons.payments_outlined,
-                  title: formatReais(v),
-                  description: v > _maxAmount
-                      ? 'Acima do limite desta linha'
-                      : (v == suggested ? 'Valor do seu projeto no Produto IA' : null),
-                  state: v > _maxAmount ? ChoiceState.disabled : (_amount == v ? ChoiceState.selected : ChoiceState.normal),
-                  onTap: () {
-                    setState(() => _amount = v);
-                    _go(_Step.installments);
-                  },
-                )),
-            ChoiceCard(
-              icon: Icons.tune_rounded,
-              title: 'Outro valor',
-              description: 'Escolher entre R\$ 5 mil e ${formatReais(_maxAmount)}',
-              onTap: () => _go(_Step.customAmount),
-            ),
-            HelpTip('Esta linha empresta até ${offer.maxAmount}.', icon: Icons.info_outline_rounded),
-          ],
-        );
-
-      case _Step.customAmount:
-        return FlowStepView(
-          activity: activity,
-          step: 1,
-          totalSteps: 7,
-          title: 'Escolha o valor',
-          subtitle: 'Arraste a bolinha ou use os botões de menos e mais.',
           onBack: _back,
           primaryLabel: 'Usar ${formatReais(_customAmount)}',
           onPrimary: () {
@@ -216,38 +187,34 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
             _go(_Step.installments);
           },
           children: [
-            PlainCard(
-              child: Column(
-                children: [
-                  Text(formatReais(_customAmount), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: RaizTurTheme.forestGreen)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _roundButton(Icons.remove_rounded, 'Diminuir R\$ 5 mil', () => setState(() => _customAmount = (_customAmount - 5000).clamp(_minAmount, _maxAmount))),
-                      Expanded(
-                        child: Slider(
-                          value: _customAmount,
-                          min: _minAmount,
-                          max: _maxAmount,
-                          divisions: ((_maxAmount - _minAmount) / 5000).round().clamp(1, 59),
-                          label: formatReais(_customAmount),
-                          onChanged: (v) => setState(() => _customAmount = v),
-                        ),
-                      ),
-                      _roundButton(Icons.add_rounded, 'Aumentar R\$ 5 mil', () => setState(() => _customAmount = (_customAmount + 5000).clamp(_minAmount, _maxAmount))),
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [const Text('R\$ 5 mil', style: FlowText.cardText), Text(formatReais(_maxAmount), style: FlowText.cardText)],
-                  ),
-                ],
+            _sliderCard(
+              value: formatReais(_customAmount),
+              caption: widget.initialAmount != null && _customAmount == _round5k(widget.initialAmount!).clamp(_minAmount, _maxAmount)
+                  ? 'Valor do seu projeto no Produto IA'
+                  : null,
+              slider: Slider(
+                value: _customAmount,
+                min: _minAmount,
+                max: _maxAmount,
+                divisions: steps,
+                label: formatReais(_customAmount),
+                onChanged: (v) => setState(() => _customAmount = v),
               ),
+              minLabel: 'R\$ 5 mil',
+              maxLabel: formatReais(_maxAmount),
+              onMinus: () => setState(() => _customAmount = (_customAmount - 5000).clamp(_minAmount, _maxAmount)),
+              onPlus: () => setState(() => _customAmount = (_customAmount + 5000).clamp(_minAmount, _maxAmount)),
+              minusTip: 'Diminuir R\$ 5 mil',
+              plusTip: 'Aumentar R\$ 5 mil',
             ),
+            HelpTip('Esta linha empresta até ${offer.maxAmount}.', icon: Icons.info_outline_rounded),
           ],
         );
 
       case _Step.installments:
+        final i = _installmentOptions.indexOf(_installments ?? _defaultInstallments).clamp(0, _installmentOptions.length - 1);
+        final n = _installmentOptions[i];
+        void setIndex(int k) => setState(() => _installments = _installmentOptions[k.clamp(0, _installmentOptions.length - 1)]);
         return FlowStepView(
           activity: activity,
           step: 2,
@@ -256,17 +223,43 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
           subtitle: 'Mais vezes = parcela menor, mas paga mais juros no total.',
           answers: _answers,
           onBack: _back,
+          primaryLabel: 'Pagar em $n vezes',
+          onPrimary: () {
+            setState(() => _installments = n);
+            _go(_Step.grace);
+          },
           children: [
-            ...[12, 24, 36, 48, 60, 84, 120].map((n) => ChoiceCard(
-                  icon: Icons.calendar_month_outlined,
-                  title: '$n vezes',
-                  description: 'Cerca de ${formatReais(_monthly(_amount!, n))} por mês',
-                  state: _installments == n ? ChoiceState.selected : ChoiceState.normal,
-                  onTap: () {
-                    setState(() => _installments = n);
-                    _go(_Step.grace);
-                  },
-                )),
+            _sliderCard(
+              value: '$n vezes',
+              caption: 'Cerca de ${formatReais(_monthly(_amount!, n))} por mês',
+              slider: Slider(
+                value: i.toDouble(),
+                min: 0,
+                max: (_installmentOptions.length - 1).toDouble(),
+                divisions: _installmentOptions.length - 1,
+                label: '$n vezes',
+                onChanged: (v) => setIndex(v.round()),
+              ),
+              minLabel: '${_installmentOptions.first} vezes',
+              maxLabel: '${_installmentOptions.last} vezes',
+              onMinus: () => setIndex(i - 1),
+              onPlus: () => setIndex(i + 1),
+              minusTip: 'Menos parcelas',
+              plusTip: 'Mais parcelas',
+            ),
+            // juros calculados com a taxa da linha (a mesma mostrada no card)
+            Builder(builder: (context) {
+              final total = _monthly(_amount!, n) * n;
+              return PlainCard(
+                child: Column(
+                  children: [
+                    InfoRow(icon: Icons.percent_rounded, label: 'Taxa de juros da linha', value: offer.interestRate),
+                    InfoRow(icon: Icons.trending_up_rounded, label: 'Juros que você vai pagar', value: formatReais(total - _amount!, cents: true)),
+                    InfoRow(icon: Icons.account_balance_wallet_outlined, label: 'Você paga no total', value: formatReais(total, cents: true)),
+                  ],
+                ),
+              );
+            }),
             HelpTip('Prazo desta linha: ${offer.maxTerm}.', icon: Icons.info_outline_rounded),
           ],
         );
@@ -615,6 +608,47 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _installmentOptions = [12, 24, 36, 48, 60, 84, 120];
+  static const _defaultInstallments = 36;
+
+  /// Card com valor grande, barrinha e botões de menos/mais
+  /// (usado para escolher o valor e o número de parcelas).
+  Widget _sliderCard({
+    required String value,
+    String? caption,
+    required Widget slider,
+    required String minLabel,
+    required String maxLabel,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+    required String minusTip,
+    required String plusTip,
+  }) {
+    return PlainCard(
+      child: Column(
+        children: [
+          Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: RaizTurTheme.forestGreen)),
+          if (caption != null) ...[
+            const SizedBox(height: 2),
+            Text(caption, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: RaizTurTheme.textMuted)),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _roundButton(Icons.remove_rounded, minusTip, onMinus),
+              Expanded(child: slider),
+              _roundButton(Icons.add_rounded, plusTip, onPlus),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [Text(minLabel, style: FlowText.cardText), Text(maxLabel, style: FlowText.cardText)],
           ),
         ],
       ),

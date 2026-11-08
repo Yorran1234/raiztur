@@ -46,7 +46,6 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 22),
                 enter(const Text('O que você quer fazer hoje?', style: FlowText.title)),
                 const SizedBox(height: 16),
-                for (final s in c.inProgress) enter(_ContinueCard(session: s)),
                 enter(HubCard(
                   icon: Icons.trending_up_rounded,
                   title: 'Crescer meu negócio',
@@ -55,6 +54,8 @@ class HomeScreen extends StatelessWidget {
                   colorEnd: HubColors.greenEnd,
                   badge: diag == null ? null : 'Diagnóstico feito',
                   minHeight: cardH,
+                  animated: true,
+                  animationPhase: 0,
                   onTap: AppFlows.openCrescer,
                 )),
                 enter(HubCard(
@@ -65,15 +66,19 @@ class HomeScreen extends StatelessWidget {
                   colorEnd: HubColors.goldEnd,
                   badge: apps == 0 ? null : (apps == 1 ? '1 pedido enviado' : '$apps pedidos enviados'),
                   minHeight: cardH,
+                  animated: true,
+                  animationPhase: 0.33,
                   onTap: AppFlows.openCredito,
                 )),
                 enter(HubCard(
                   icon: Icons.cottage_rounded,
                   title: 'Minha pousada',
                   description: 'Quartos, números e atividades',
-                  color: HubColors.terracotta,
-                  colorEnd: HubColors.terracottaEnd,
+                  color: HubColors.green,
+                  colorEnd: HubColors.greenEnd,
                   minHeight: cardH,
+                  animated: true,
+                  animationPhase: 0.66,
                   onTap: AppFlows.openPousada,
                 )),
               ],
@@ -106,7 +111,7 @@ class _Entrance extends StatelessWidget {
   }
 }
 
-/// Saudação com foto da propriedade e os principais números da pousada.
+/// Saudação com foto da propriedade, nome e município.
 class _GreetingBanner extends StatelessWidget {
   const _GreetingBanner();
 
@@ -190,16 +195,8 @@ class _GreetingBanner extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 48),
-                  Row(
-                    children: [
-                      Expanded(child: _Stat(icon: Icons.bar_chart_rounded, value: '${p.occupancyRate.toStringAsFixed(0)}%', label: 'Ocupação')),
-                      const SizedBox(width: 8),
-                      Expanded(child: _Stat(icon: Icons.payments_outlined, value: formatReais(p.currentDailyRate), label: 'Diária')),
-                      const SizedBox(width: 8),
-                      Expanded(child: _Stat(icon: Icons.bed_outlined, value: '${p.currentRooms}', label: 'Quartos')),
-                    ],
-                  ),
+                  // espaço para a foto aparecer
+                  const SizedBox(height: 44),
                 ],
               ),
             ),
@@ -209,40 +206,6 @@ class _GreetingBanner extends StatelessWidget {
     );
   }
 }
-
-/// Número em vidro fosco sobre a foto.
-class _Stat extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  const _Stat({required this.icon, required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: HubColors.gold, size: 18),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
-          ),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85))),
-        ],
-      ),
-    );
-  }
-}
-
 
 /// "Continuar de onde parei" para uma funcionalidade em andamento.
 class _ContinueCard extends StatelessWidget {

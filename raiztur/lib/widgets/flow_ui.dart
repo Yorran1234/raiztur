@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../navigation/flow_controller.dart';
@@ -13,19 +15,20 @@ import '../theme/raiztur_theme.dart';
 ///  - informação nunca depende só da cor: sempre há ícone e/ou texto.
 
 class FlowText {
-  static const title = TextStyle(fontSize: 23, height: 1.2, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest);
-  static const subtitle = TextStyle(fontSize: 15, height: 1.4, color: Color(0xFF55665C));
-  static const cardTitle = TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest);
-  static const cardText = TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF55665C));
-  static const label = TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: RaizTurTheme.forestGreen);
-  static const body = TextStyle(fontSize: 15, height: 1.45, color: RaizTurTheme.textDark);
+  static const title = TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w900, color: Color(0xFF133625), letterSpacing: -0.4);
+  static const subtitle = TextStyle(fontSize: 13, height: 1.35, color: Color(0xFF6B7E74));
+  static const cardTitle = TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w800, color: Color(0xFF133625));
+  static const cardText = TextStyle(fontSize: 12, height: 1.3, color: Color(0xFF718078));
+  static const label = TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: Color(0xFF105B2C));
+  static const body = TextStyle(fontSize: 13.5, height: 1.4, color: Color(0xFF133625));
 }
 
 /// Estado visual de um card de escolha.
 enum ChoiceState { normal, selected, done, disabled }
 
-/// Card grande de decisão: ícone, título, descrição curta e indicador.
-class ChoiceCard extends StatelessWidget {
+/// Card de opção no mesmo visual dos cards da tela inicial ([HubCard]),
+/// só que menor: degradê na cor da funcionalidade (verde ou dourado), ícone em placa de vidro e seta num círculo.
+class ChoiceCard extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? description;
@@ -35,9 +38,13 @@ class ChoiceCard extends StatelessWidget {
   /// true = escolha múltipla (mostra caixa de seleção em vez de seta)
   final bool multi;
 
-  /// Texto curto à direita (ex.: "3 aulas", "2 novas")
+  /// Texto curto (ex.: "3 aulas", "2 novas")
   final String? badge;
   final Widget? leading;
+
+  /// Cor do card; se não informada, usa a cor da funcionalidade aberta
+  final Color? color;
+  final Color? colorEnd;
 
   const ChoiceCard({
     super.key,
@@ -49,25 +56,81 @@ class ChoiceCard extends StatelessWidget {
     this.multi = false,
     this.badge,
     this.leading,
+    this.color,
+    this.colorEnd,
   });
+
+  /// Par de cores da funcionalidade em que o card está (igual à tela inicial)
+  static (Color, Color) colorsOf(BuildContext context) {
+    final c = FlowController.instance;
+    final entry = FlowEntryScope.maybeOf(context);
+    String? id;
+    if (entry != null) {
+      for (final s in c.sessions.values) {
+        if (s.stack.contains(entry)) {
+          id = s.id;
+          break;
+        }
+      }
+    }
+    id ??= c.activeSession;
+    switch (id) {
+      case 'credito':
+        return (HubColors.gold, HubColors.goldEnd);
+      default:
+        return (HubColors.green, HubColors.greenEnd);
+    }
+  }
+
+  @override
+  State<ChoiceCard> createState() => _ChoiceCardState();
+}
+
+class _ChoiceCardState extends State<ChoiceCard> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final selected = state == ChoiceState.selected;
-    final disabled = state == ChoiceState.disabled || onTap == null;
-    final done = state == ChoiceState.done;
+    final w = widget;
+    final selected = w.state == ChoiceState.selected;
+    final disabled = w.state == ChoiceState.disabled || w.onTap == null;
+    final done = w.state == ChoiceState.done;
 
-    final border = selected ? RaizTurTheme.forestGreen : RaizTurTheme.borderMedium;
-    final bg = selected ? RaizTurTheme.mintLight : Colors.white;
+    final fallback = ChoiceCard.colorsOf(context);
+    final color = w.color ?? fallback.$1;
+    final end = w.colorEnd ?? (w.color == null ? fallback.$2 : color);
+    final fg = color.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+    final light = Color.lerp(color, Colors.white, 0.07)!;
+    // contorno de seleção que contrasta com o fundo do card
+    final outline = fg == Colors.white ? HubColors.gold : RaizTurTheme.darkForest;
+    final radius = BorderRadius.circular(22);
 
     Widget indicator;
-    if (multi) {
-      indicator = Icon(selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-          color: selected ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted, size: 28);
+    if (w.multi) {
+      indicator = Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? fg : fg.withValues(alpha: 0.14),
+          border: Border.all(color: fg.withValues(alpha: selected ? 1 : 0.45), width: 2),
+        ),
+        child: selected ? Icon(Icons.check_rounded, color: end, size: 20) : null,
+      );
     } else if (selected || done) {
-      indicator = const Icon(Icons.check_circle_rounded, color: RaizTurTheme.forestGreen, size: 28);
+      indicator = Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: fg),
+        child: Icon(Icons.check_rounded, color: end, size: 20),
+      );
     } else {
-      indicator = const Icon(Icons.chevron_right_rounded, color: RaizTurTheme.forestGreen, size: 30);
+      indicator = Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: fg.withValues(alpha: 0.18), border: Border.all(color: fg.withValues(alpha: 0.25))),
+        child: Icon(Icons.arrow_forward_rounded, color: fg, size: 18),
+      );
     }
 
     return Semantics(
@@ -78,57 +141,138 @@ class ChoiceCard extends StatelessWidget {
         opacity: disabled ? 0.45 : 1,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Material(
-            color: bg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: border, width: selected ? 2 : 1.2),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: disabled ? null : onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 76),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Row(
-                    children: [
-                      leading ??
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: selected ? Colors.white : RaizTurTheme.mintLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(icon, color: RaizTurTheme.forestGreen, size: 26),
+          child: AnimatedScale(
+            // feedback imediato ao tocar
+            scale: _pressed ? 0.97 : 1,
+            duration: const Duration(milliseconds: 110),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: LinearGradient(colors: [light, color, end], stops: const [0, 0.45, 1], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                boxShadow: [
+                  BoxShadow(color: end.withValues(alpha: _pressed ? 0.26 : 0.36), blurRadius: _pressed ? 10 : 18, offset: Offset(0, _pressed ? 4 : 8), spreadRadius: -6),
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 2)),
+                ],
+              ),
+              foregroundDecoration: selected ? BoxDecoration(borderRadius: radius, border: Border.all(color: outline, width: 3)) : null,
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  children: [
+                    // brilho de luz no topo
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.0)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.center,
                           ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(title, style: FlowText.cardTitle),
-                            if (description != null && description!.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(description!, style: FlowText.cardText),
-                            ],
-                            if (badge != null) ...[
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                decoration: BoxDecoration(color: RaizTurTheme.amberLight, borderRadius: BorderRadius.circular(10)),
-                                child: Text(badge!, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF6B4E00))),
-                              ),
-                            ],
-                          ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      indicator,
-                    ],
-                  ),
+                    ),
+                    // círculo de luz (sol) no canto
+                    Positioned(
+                      top: -40,
+                      right: -30,
+                      child: Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.0)]),
+                        ),
+                      ),
+                    ),
+                    // filete claro por dentro da borda (acabamento de relevo)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.2)),
+                        ),
+                      ),
+                    ),
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: radius,
+                        splashColor: fg.withValues(alpha: 0.12),
+                        highlightColor: fg.withValues(alpha: 0.05),
+                        onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
+                        onTapCancel: () => setState(() => _pressed = false),
+                        onTap: disabled
+                            ? null
+                            : () {
+                                setState(() => _pressed = false);
+                                w.onTap!();
+                              },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 76),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                            child: Row(
+                              children: [
+                                w.leading ??
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        gradient: LinearGradient(
+                                          colors: [fg.withValues(alpha: 0.26), fg.withValues(alpha: 0.10)],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        border: Border.all(color: fg.withValues(alpha: 0.28)),
+                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 3))],
+                                      ),
+                                      child: Icon(w.icon, color: fg, size: 26),
+                                    ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        w.title,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          height: 1.2,
+                                          fontWeight: FontWeight.w900,
+                                          color: fg,
+                                          shadows: fg == Colors.white ? [Shadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 6, offset: const Offset(0, 1))] : null,
+                                        ),
+                                      ),
+                                      if (w.description != null && w.description!.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(w.description!, style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.9))),
+                                      ],
+                                      if (w.badge != null) ...[
+                                        const SizedBox(height: 7),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: fg,
+                                            borderRadius: BorderRadius.circular(10),
+                                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 5, offset: const Offset(0, 2))],
+                                          ),
+                                          child: Text(w.badge!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: end)),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                indicator,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -186,60 +330,83 @@ class FlowStepView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasFooter = primaryLabel != null;
+    final showTopBar = onBack != null || (step != null && totalSteps != null);
+
     return Column(
       children: [
-        // Cabeçalho fixo: atividade + voltar + progresso
-        Container(
-          padding: const EdgeInsets.fromLTRB(8, 6, 16, 10),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: RaizTurTheme.borderLight))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (onBack != null)
-                    TextButton.icon(
-                      onPressed: onBack,
-                      icon: const Icon(Icons.arrow_back_rounded, size: 22),
-                      label: Text(backLabel, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                      style: TextButton.styleFrom(foregroundColor: RaizTurTheme.forestGreen, minimumSize: const Size(48, 48)),
-                    )
-                  else
-                    const SizedBox(width: 8),
-                  const Spacer(),
-                  Flexible(
-                    child: Text(activity,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: FlowText.label),
+        if (showTopBar)
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFDFE8E0), width: 1.1)),
+            ),
+            child: Row(
+              children: [
+                if (onBack != null) ...[
+                  InkWell(
+                    onTap: onBack,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFDFE8E0),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Color(0xFF133625),
+                        size: 20,
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 12),
                 ],
-              ),
-              const FlowBreadcrumb(),
-              if (step != null && totalSteps != null) ...[
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Row(
-                    children: [
-                      Text('Passo $step de $totalSteps', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: RaizTurTheme.textMuted)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ClipRRect(
+                if (step != null && totalSteps != null) ...[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Passo $step de $totalSteps',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF718078),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: step! / totalSteps!,
-                            minHeight: 8,
-                            color: RaizTurTheme.forestGreen,
-                            backgroundColor: RaizTurTheme.mintLight,
+                            minHeight: 6,
+                            color: const Color(0xFF105B2C),
+                            backgroundColor: const Color(0xFFEAF5EE),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ] else ...[
+                  const Spacer(),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
         Expanded(
           child: ListView(
             controller: scrollController,
@@ -271,49 +438,140 @@ class FlowStepView extends StatelessWidget {
   }
 }
 
-/// Resumo compacto das escolhas anteriores; tocar em uma volta para alterá-la.
+/// Resumo das escolhas anteriores, no padrão dos cards do app: card branco
+/// arredondado, faixa colorida da funcionalidade e "Alterar" em botão-pílula.
+/// Tocar em uma linha volta para alterá-la.
 class AnswerSummary extends StatelessWidget {
   final List<FlowAnswer> answers;
   const AnswerSummary({super.key, required this.answers});
 
   @override
   Widget build(BuildContext context) {
+    final (color, end) = ChoiceCard.colorsOf(context);
+    // tom escuro da funcionalidade, legível sobre o branco
+    final accent = color == HubColors.gold ? const Color(0xFF8F5A00) : end;
+    final radius = BorderRadius.circular(22);
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
-      decoration: BoxDecoration(color: const Color(0xFFF6F9F7), borderRadius: BorderRadius.circular(14), border: Border.all(color: RaizTurTheme.borderLight)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('SUAS ESCOLHAS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: RaizTurTheme.textMuted)),
-          const SizedBox(height: 4),
-          ...answers.map((a) => InkWell(
-                onTap: a.onEdit,
-                borderRadius: BorderRadius.circular(8),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_rounded, size: 18, color: RaizTurTheme.forestGreen),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: '${a.label}: ', style: const TextStyle(color: RaizTurTheme.textMuted)),
-                            TextSpan(text: a.value, style: const TextStyle(fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
-                          ]),
-                          style: const TextStyle(fontSize: 14.5),
-                        ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: radius,
+        border: Border.all(color: const Color(0xFFE6EEE8)),
+        boxShadow: [
+          BoxShadow(color: end.withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 8), spreadRadius: -6),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // faixa de cabeçalho no degradê da funcionalidade
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color.lerp(color, Colors.white, 0.07)!, color, end],
+                  stops: const [0, 0.45, 1],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Builder(builder: (context) {
+                final fg = HubPanel.foregroundOf(color);
+                return Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        color: fg.withValues(alpha: 0.18),
+                        border: Border.all(color: fg.withValues(alpha: 0.28)),
                       ),
-                      if (a.onEdit != null)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 6),
-                          child: Text('Alterar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen, decoration: TextDecoration.underline)),
-                        ),
+                      child: Icon(Icons.fact_check_rounded, size: 17, color: fg),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('SUAS ESCOLHAS', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: fg)),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(10)),
+                      child: Text('${answers.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: end)),
+                    ),
+                  ],
+                );
+              }),
+            ),
+            for (var i = 0; i < answers.length; i++) ...[
+              if (i > 0) const Divider(height: 1, thickness: 1, indent: 52, color: Color(0xFFEFF3F0)),
+              _AnswerRow(answer: answers[i], accent: accent),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AnswerRow extends StatelessWidget {
+  final FlowAnswer answer;
+  final Color accent;
+  const _AnswerRow({required this.answer, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = answer;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: a.onEdit,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: accent.withValues(alpha: 0.12)),
+                  child: Icon(Icons.check_rounded, size: 16, color: accent),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(a.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RaizTurTheme.textMuted)),
+                      const SizedBox(height: 1),
+                      Text(a.value, style: const TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
                     ],
                   ),
                 ),
-              )),
-        ],
+                if (a.onEdit != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: accent.withValues(alpha: 0.22)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.edit_rounded, size: 14, color: accent),
+                        const SizedBox(width: 4),
+                        Text('Alterar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accent)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -524,20 +782,29 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// Cartão branco simples com borda, para agrupar informações.
+/// Cartão branco simples, compacto e autêntico com borda e sombra suave
 class PlainCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  const PlainCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const PlainCard({super.key, required this.child, this.padding = const EdgeInsets.all(14)});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.white,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: RaizTurTheme.borderMedium, width: 1.2)),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.025),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -597,15 +864,15 @@ class FlowBreadcrumb extends StatelessWidget {
 }
 
 /// Cores dos cards de funcionalidade, tiradas da marca RaizTur:
-/// verde floresta, dourado do sol ("tur") e terracota do Cerrado.
-/// Cada par vai do tom principal ao mais escuro, num degradê suave.
+/// só os tons da logo: verde floresta, dourado do sol ("tur") e um verde-musgo
+/// que fica entre os dois. Cada par vai do tom principal ao mais escuro.
 class HubColors {
-  static const green = Color(0xFF1E8A4A);
-  static const greenEnd = Color(0xFF0A4A27);
-  static const gold = Color(0xFFF7BC2F);
-  static const goldEnd = Color(0xFFDB8606);
-  static const terracotta = Color(0xFFCC5F2E);
-  static const terracottaEnd = Color(0xFF8F3616);
+  static const green = Color(0xFF1F9152);
+  static const greenEnd = Color(0xFF0A4526);
+  static const gold = Color(0xFFF9C433);
+  static const goldEnd = Color(0xFFE29B0B);
+  static const moss = Color(0xFF5E8F2A);
+  static const mossEnd = Color(0xFF2B5212);
 }
 
 /// Card grande de cor sólida para escolher uma funcionalidade.
@@ -630,14 +897,48 @@ class HubCard extends StatefulWidget {
 
   /// Contorno de destaque (ex.: próxima etapa da trilha)
   final Color? outline;
-  const HubCard({super.key, required this.icon, required this.title, required this.description, required this.color, this.colorEnd, required this.onTap, this.badge, this.minHeight = 168, this.leading, this.dense = false, this.outline});
+
+  /// Card "vivo" (tela inicial): reflexo de luz que passa, ícone que flutua
+  /// e seta que chama para o toque
+  final bool animated;
+
+  /// Defasagem da animação (0 a 1), para os cards não piscarem juntos
+  final double animationPhase;
+  const HubCard({super.key, required this.icon, required this.title, required this.description, required this.color, this.colorEnd, required this.onTap, this.badge, this.minHeight = 168, this.leading, this.dense = false, this.outline, this.animated = false, this.animationPhase = 0});
 
   @override
   State<HubCard> createState() => _HubCardState();
 }
 
-class _HubCardState extends State<HubCard> {
+class _HubCardState extends State<HubCard> with SingleTickerProviderStateMixin {
   bool _pressed = false;
+  AnimationController? _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animated) _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _anim?.dispose();
+    super.dispose();
+  }
+
+  /// Momento da animação deste card (0 a 1)
+  double get _t => ((_anim?.value ?? 0) + widget.animationPhase) % 1;
+
+  /// Embrulha [child] num movimento contínuo (só se o card for animado)
+  Widget _moving(Widget child, Offset Function(double wave) offset) {
+    final a = _anim;
+    if (a == null) return child;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (context, child) => Transform.translate(offset: offset(math.sin(_t * 2 * math.pi)), child: child),
+      child: child,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -694,12 +995,37 @@ class _HubCardState extends State<HubCard> {
                     ),
                   ),
                 ),
-                // ícone grande e transparente ao fundo
-                Positioned(
-                  right: dense ? -14 : -18,
-                  bottom: dense ? -22 : -30,
-                  child: Transform.rotate(angle: -0.18, child: Icon(widget.icon, size: dense ? 96 : 140, color: fg.withValues(alpha: 0.09))),
+                // filete claro por dentro da borda (acabamento de relevo)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.4)),
+                    ),
+                  ),
                 ),
+                // reflexo de luz que atravessa o card de tempos em tempos
+                if (_anim != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _anim!,
+                        builder: (context, _) {
+                          final p = (_t / 0.32).clamp(0.0, 1.0);
+                          final x = -2.2 + 4.4 * Curves.easeInOut.transform(p);
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment(x - 0.9, -1),
+                                end: Alignment(x + 0.9, 1),
+                                colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.20), Colors.white.withValues(alpha: 0)],
+                                stops: const [0.38, 0.5, 0.62],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -719,7 +1045,7 @@ class _HubCardState extends State<HubCard> {
                         child: Row(
                           children: [
                             widget.leading ??
-                                Container(
+                                _moving(Container(
                                   width: dense ? 56 : 72,
                                   height: dense ? 56 : 72,
                                   decoration: BoxDecoration(
@@ -733,7 +1059,7 @@ class _HubCardState extends State<HubCard> {
                                     boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 10, offset: const Offset(0, 4))],
                                   ),
                                   child: Icon(widget.icon, color: fg, size: dense ? 32 : 40),
-                                ),
+                                ), (w) => Offset(0, w * 3.5)),
                             SizedBox(width: dense ? 12 : 18),
                             Expanded(
                               child: Column(
@@ -766,12 +1092,12 @@ class _HubCardState extends State<HubCard> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // seta dentro de um círculo
+                            // seta dentro de um círculo (no card animado, a seta "chama" para o toque)
                             Container(
                               width: dense ? 36 : 44,
                               height: dense ? 36 : 44,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: fg.withValues(alpha: 0.18), border: Border.all(color: fg.withValues(alpha: 0.25))),
-                              child: Icon(Icons.arrow_forward_rounded, color: fg, size: dense ? 20 : 24),
+                              child: _moving(Icon(Icons.arrow_forward_rounded, color: fg, size: dense ? 20 : 24), (w) => Offset(w.abs() * 3, 0)),
                             ),
                           ],
                         ),
@@ -817,6 +1143,104 @@ class HubPanel extends StatelessWidget {
           ],
         ),
         child: child,
+      ),
+    );
+  }
+}
+
+/// Card branco no mesmo padrão dos cards da tela inicial ([HubCard]):
+/// cantos bem arredondados, sombra suave em relevo, círculo de luz no canto
+/// e ícone grande e transparente ao fundo. Usado para mostrar informação.
+class HubWhiteCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  /// Cor de destaque (ícone e rótulo)
+  final Color accent;
+  final Widget child;
+  const HubWhiteCard({super.key, required this.icon, required this.label, required this.child, this.accent = const Color(0xFF105B2C)});
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(26);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: const Color(0xFFE6EEE8)),
+          boxShadow: [
+            BoxShadow(color: const Color(0xFF0B3D1F).withValues(alpha: 0.14), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4, offset: const Offset(0, 2)),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            children: [
+              // círculo de luz no canto, na cor de destaque
+              Positioned(
+                top: -60,
+                right: -45,
+                child: Container(
+                  width: 150,
+                  height: 150,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [accent.withValues(alpha: 0.10), accent.withValues(alpha: 0.0)]),
+                  ),
+                ),
+              ),
+              // faixa fina na cor de destaque, à esquerda
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: 5,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [accent, accent.withValues(alpha: 0.55)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(13),
+                            gradient: LinearGradient(
+                              colors: [accent.withValues(alpha: 0.18), accent.withValues(alpha: 0.07)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            border: Border.all(color: accent.withValues(alpha: 0.20)),
+                          ),
+                          child: Icon(icon, color: accent, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(label.toUpperCase(),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 0.7, color: accent)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    child,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

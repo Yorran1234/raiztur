@@ -151,7 +151,11 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     if (_step == _Step.concepts) return _go(_Step.capture, forward: false);
     if (_step == _Step.result) return _go(_Step.concepts, forward: false);
     final i = order.indexOf(_step);
-    if (i > 0) _go(order[i - 1], forward: false);
+    if (i > 0) {
+      _go(order[i - 1], forward: false);
+    } else {
+      FlowNav.close(context);
+    }
   }
 
   List<FlowAnswer> _answersUntil(_Step s) {
@@ -807,29 +811,54 @@ class _MaturityCard extends StatelessWidget {
     final gaps = ((maturity['gaps'] as List?) ?? []).map((e) => e.toString()).toList();
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: RaizTurTheme.borderLight)),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text('SEU NEGÓCIO HOJE', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.textMuted)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF5EE),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'SEU NEGÓCIO HOJE',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+                ),
+              ),
               const Spacer(),
               ...List.generate(3, (i) => Container(
-                    width: 18,
-                    height: 6,
+                    width: 16,
+                    height: 5,
                     margin: const EdgeInsets.only(left: 3),
-                    decoration: BoxDecoration(color: i < (steps[level] ?? 1) ? RaizTurTheme.amberGold : RaizTurTheme.borderLight, borderRadius: BorderRadius.circular(3)),
+                    decoration: BoxDecoration(
+                      color: i < (steps[level] ?? 1) ? const Color(0xFF105B2C) : const Color(0xFFDFE8E0),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   )),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(labels[level] ?? level, style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
-          const SizedBox(height: 4),
-          Text(maturity['summary']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textMuted)),
-          if (strengths.isNotEmpty || gaps.isNotEmpty) const SizedBox(height: 12),
-          ...strengths.map((s) => _check(Icons.check_circle_rounded, RaizTurTheme.forestGreen, s)),
+          const SizedBox(height: 8),
+          Text(labels[level] ?? level, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF133625))),
+          const SizedBox(height: 3),
+          Text(maturity['summary']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.35, color: Color(0xFF718078))),
+          if (strengths.isNotEmpty || gaps.isNotEmpty) const SizedBox(height: 10),
+          ...strengths.map((s) => _check(Icons.check_circle_rounded, const Color(0xFF105B2C), s)),
           ...gaps.map((g) => _check(Icons.radio_button_unchecked_rounded, const Color(0xFFB07A00), g)),
         ],
       ),
@@ -837,13 +866,13 @@ class _MaturityCard extends StatelessWidget {
   }
 
   Widget _check(IconData icon, Color color, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: 5),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35, color: RaizTurTheme.textDark))),
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 7),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF133625)))),
           ],
         ),
       );
@@ -864,18 +893,39 @@ class _ConceptCard extends StatelessWidget {
         .toList();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: RaizTurTheme.borderLight)),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text((concept['segment'] ?? '').toString().toUpperCase(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
-          const SizedBox(height: 4),
-          Text(concept['title']?.toString() ?? '', style: const TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: RaizTurTheme.darkForest)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF5EE),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              (concept['segment'] ?? '').toString().toUpperCase(),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(concept['pitch']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textMuted)),
-          const SizedBox(height: 12),
+          Text(concept['title']?.toString() ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF133625))),
+          const SizedBox(height: 4),
+          Text(concept['pitch']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.35, color: Color(0xFF718078))),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -886,12 +936,12 @@ class _ConceptCard extends StatelessWidget {
             ],
           ),
           if (concept['audience'] != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _BulletRow(icon: Icons.person_outline_rounded, title: 'Para quem', text: concept['audience'].toString()),
           ],
           if (spaceNames.isNotEmpty) _BulletRow(icon: Icons.place_outlined, title: 'Onde', text: spaceNames.join(', ')),
           ...wow.map((w) => _BulletRow(icon: Icons.auto_awesome_outlined, title: 'Momento uau', text: w)),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           PrimaryButton(label: 'Escolher esta ideia', icon: Icons.visibility_outlined, onPressed: onChoose),
         ],
       ),
@@ -906,16 +956,38 @@ class _InvestmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: RaizTurTheme.cardDark, borderRadius: BorderRadius.circular(18)),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('PARA COMEÇAR A VENDER', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Colors.white70)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF5EE),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'PARA COMEÇAR A VENDER',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF105B2C)),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(_range(vis['essentialMin'], vis['essentialMax']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF105B2C))),
           const SizedBox(height: 4),
-          Text(_range(vis['essentialMin'], vis['essentialMax']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
-          const SizedBox(height: 10),
-          Text('Com todas as melhorias: ${_range(vis['totalMin'], vis['totalMax'])}', style: const TextStyle(fontSize: 15, color: Colors.white70)),
+          Text('Com todas as melhorias: ${_range(vis['totalMin'], vis['totalMax'])}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF718078))),
         ],
       ),
     );
@@ -944,8 +1016,19 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
     final imageId = showingAfter ? afterId : (beforeIsPhoto ? beforeId : null);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: RaizTurTheme.borderLight)),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

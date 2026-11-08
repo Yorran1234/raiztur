@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
+import 'register_screen.dart';
 
 /// Estado da sessão do app (login/logout).
 class AppSession {
@@ -147,7 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const Flexible(child: Text('Ainda não tem conta?', style: FlowText.cardText)),
               TextButton(
-                onPressed: () => AuthModal.show(context, onAuthSuccess: AppSession.enter),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
                 style: TextButton.styleFrom(foregroundColor: RaizTurTheme.forestGreen, minimumSize: const Size(48, 44)),
                 child: const Text('Criar conta', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
               ),

@@ -95,8 +95,8 @@ final List<TutorialVideo> mockTutorialVideos = [
     category: 'Gastronomia',
     likesCount: '3.4k',
     mentorRole: 'Chef Consultor em Turismo Gastronômico',
-    thumbnailGradientStart: Color(0xFFD35400),
-    thumbnailGradientEnd: Color(0xFFE67E22),
+    thumbnailGradientStart: Color(0xFF2B5212),
+    thumbnailGradientEnd: Color(0xFF5E8F2A),
     visualIcon: Icons.restaurant_menu,
     description: 'Use o crédito para estruturar sua cozinha industrial e valorizar produtos de agricultores locais. A gastronomia típica aumenta o ticket médio do turista em até 65%.',
     actionPlan: [

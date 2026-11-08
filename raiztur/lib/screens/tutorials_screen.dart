@@ -175,65 +175,78 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
         ? 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80'
         : 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=700&q=80';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: RaizTurTheme.borderMedium, width: 1.2)),
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.025),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => VideoPlayerDialog.show(context, video),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 160,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: video.thumbnailGradientStart)),
-                    Center(
-                      child: Container(
-                        width: 60,
-                        height: 60,
-                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                        child: const Icon(Icons.play_arrow_rounded, color: RaizTurTheme.forestGreen, size: 38),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => VideoPlayerDialog.show(context, video),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 135,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: video.thumbnailGradientStart)),
+                      Center(
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: const Icon(Icons.play_arrow_rounded, color: RaizTurTheme.forestGreen, size: 30),
+                        ),
                       ),
-                    ),
-                    Positioned(
-                      right: 10,
-                      bottom: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(8)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.schedule_rounded, color: Colors.white, size: 16),
-                          const SizedBox(width: 4),
-                          Text(video.duration, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                        ]),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(6)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.schedule_rounded, color: Colors.white, size: 13),
+                            const SizedBox(width: 4),
+                            Text(video.duration, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(video.title, style: FlowText.cardTitle, maxLines: 3, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 4),
-                    Text('${video.channelName} • ${video.views}', style: FlowText.cardText),
-                    const SizedBox(height: 10),
-                    const Row(children: [
-                      Icon(Icons.play_circle_outline_rounded, color: RaizTurTheme.forestGreen, size: 22),
-                      SizedBox(width: 6),
-                      Text('Assistir aula', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
-                    ]),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(video.title, style: FlowText.cardTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 3),
+                      Text('${video.channelName} • ${video.views}', style: FlowText.cardText),
+                      const SizedBox(height: 7),
+                      const Row(children: [
+                        Icon(Icons.play_circle_outline_rounded, color: RaizTurTheme.forestGreen, size: 18),
+                        SizedBox(width: 5),
+                        Text('Assistir aula', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
+                      ]),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

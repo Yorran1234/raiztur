@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/credit_application.dart';
+import '../navigation/flow_controller.dart';
 import '../screens/credit_tracking_page.dart';
 
 class RaizTurTheme {
@@ -124,13 +125,19 @@ class RaizTurTheme {
             ],
           ),
 
-          // Lado Direito: Sino com indicador amarelo (somente se houver proposta) + Perfil
+          // Lado Direito: Sino com indicador amarelo/verde (propostas ou passos em andamento) + Perfil
           Row(
             children: [
-              ValueListenableBuilder<List<CreditApplication>>(
-                valueListenable: ProposalNotifier.proposals,
-                builder: (ctx, proposals, _) {
-                  final hasProposals = proposals.isNotEmpty;
+              AnimatedBuilder(
+                animation: Listenable.merge([
+                  ProposalNotifier.proposals,
+                  FlowController.instance,
+                ]),
+                builder: (ctx, _) {
+                  final hasProposals = ProposalNotifier.proposals.value.isNotEmpty;
+                  final inProgress = FlowController.instance.inProgress;
+                  final hasAlerts = hasProposals || inProgress.isNotEmpty;
+
                   return InkWell(
                     onTap: () => showNotificationBalloon(context),
                     borderRadius: BorderRadius.circular(20),
@@ -156,14 +163,14 @@ class RaizTurTheme {
                         alignment: Alignment.center,
                         children: [
                           Icon(
-                            hasProposals
+                            hasAlerts
                                 ? Icons.notifications_active_rounded
                                 : Icons.notifications_none_rounded,
                             color: const Color(0xFF133625),
                             size: 21,
                           ),
-                          // Ponto amarelo SOMENTE se houver proposta solicitada
-                          if (hasProposals)
+                          // Ponto amarelo se houver proposta solicitada ou passos para continuar
+                          if (hasAlerts)
                             Positioned(
                               top: 7,
                               right: 8,
@@ -207,23 +214,29 @@ class RaizTurTheme {
     );
   }
 
-  // Diálogo em Balão para exibir status da proposta ou aviso de sem notificações
+  // Diálogo em Balão para exibir passos a continuar e status da proposta
   static void showNotificationBalloon(BuildContext context) {
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.22),
       builder: (dialogCtx) {
-        return ValueListenableBuilder<List<CreditApplication>>(
-          valueListenable: ProposalNotifier.proposals,
-          builder: (ctx, proposals, _) {
+        return AnimatedBuilder(
+          animation: Listenable.merge([
+            ProposalNotifier.proposals,
+            FlowController.instance,
+          ]),
+          builder: (ctx, _) {
+            final proposals = ProposalNotifier.proposals.value;
+            final inProgress = FlowController.instance.inProgress;
             final hasProposal = proposals.isNotEmpty;
             final latestProposal = hasProposal ? proposals.first : null;
+            final hasContent = hasProposal || inProgress.isNotEmpty;
 
             return SafeArea(
               child: Stack(
                 children: [
                   Positioned(
-                    top: 58,
+                    top: 66,
                     right: 16,
                     left: 20,
                     child: Material(
@@ -233,7 +246,7 @@ class RaizTurTheme {
                         children: [
                           // Triângulo do balão apontando diretamente para o sino
                           Padding(
-                            padding: const EdgeInsets.only(right: 63),
+                            padding: const EdgeInsets.only(right: 68),
                             child: CustomPaint(
                               size: const Size(14, 8),
                               painter: _NotificationBubbleTrianglePainter(
@@ -244,6 +257,7 @@ class RaizTurTheme {
                           // Corpo do Balão com sombra e acabamento premium
                           Container(
                             width: double.infinity,
+                            constraints: const BoxConstraints(maxHeight: 520),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               color: Colors.white,
@@ -260,157 +274,270 @@ class RaizTurTheme {
                                 ),
                               ],
                             ),
-                            child: !hasProposal
-                                ? Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFF1F5F2),
-                                          shape: BoxShape.circle,
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!hasContent)
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFF1F5F2),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.notifications_none_rounded,
+                                            color: Color(0xFF718078),
+                                            size: 22,
+                                          ),
                                         ),
-                                        child: const Icon(
-                                          Icons.notifications_none_rounded,
-                                          color: Color(0xFF718078),
-                                          size: 22,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      const Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              'Sem notificações',
-                                              style: TextStyle(
-                                                fontSize: 14.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF133625),
-                                              ),
-                                            ),
-                                            SizedBox(height: 3),
-                                            Text(
-                                              'Você ainda não solicitou nenhuma proposta de crédito.',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: Color(0xFF718078),
-                                                height: 1.25,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF5EE),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: const Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Icons.access_time_filled_rounded, size: 12, color: Color(0xFF105B2C)),
-                                                SizedBox(width: 4),
-                                                Text(
-                                                  'STATUS DA PROPOSTA',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w900,
-                                                    color: Color(0xFF105B2C),
-                                                    letterSpacing: 0.5,
-                                                  ),
+                                        const SizedBox(width: 14),
+                                        const Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                'Sem notificações',
+                                                style: TextStyle(
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF133625),
                                                 ),
-                                              ],
+                                              ),
+                                              SizedBox(height: 3),
+                                              Text(
+                                                'Você não tem passos em andamento ou propostas pendentes.',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: Color(0xFF718078),
+                                                  height: 1.25,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                  // Seção 1: Passos em andamento para continuar
+                                  if (inProgress.isNotEmpty) ...[
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEAF5EE),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.play_circle_fill_rounded, size: 12, color: Color(0xFF105B2C)),
+                                              SizedBox(width: 4),
+                                              Text(
+                                                'CONTINUAR PASSOS',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF105B2C),
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ...inProgress.map((session) {
+                                      final top = session.stack.last;
+                                      final where = [if (session.stack.length > 1) top.title, if (top.status.value != null) top.status.value!].join(' • ');
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 8),
+                                        child: Material(
+                                          color: const Color(0xFFF7FAF8),
+                                          borderRadius: BorderRadius.circular(14),
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(14),
+                                            onTap: () {
+                                              Navigator.of(dialogCtx).pop();
+                                              FlowController.instance.openSession(
+                                                id: session.id,
+                                                title: session.title,
+                                                icon: session.icon,
+                                                color: session.color,
+                                                root: () => session.stack.first,
+                                              );
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                borderRadius: BorderRadius.circular(14),
+                                                border: Border.all(color: const Color(0xFFDFE8E0), width: 1.1),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 36,
+                                                    height: 36,
+                                                    decoration: BoxDecoration(
+                                                      color: session.color.withValues(alpha: 0.15),
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Icon(session.icon, color: session.color, size: 19),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(
+                                                          'Continuar: ${session.title}',
+                                                          style: const TextStyle(
+                                                            fontSize: 13.5,
+                                                            fontWeight: FontWeight.w800,
+                                                            color: Color(0xFF133625),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(height: 2),
+                                                        Text(
+                                                          where.isEmpty ? 'Toque para continuar de onde parou' : where,
+                                                          style: const TextStyle(
+                                                            fontSize: 11.5,
+                                                            color: Color(0xFF718078),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Color(0xFF105B2C)),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            latestProposal!.protocol,
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: Color(0xFF718078),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+
+                                  if (inProgress.isNotEmpty && hasProposal) ...[
+                                    const SizedBox(height: 8),
+                                    const Divider(color: Color(0xFFDFE8E0), height: 16),
+                                    const SizedBox(height: 4),
+                                  ],
+
+                                  // Seção 2: Status da Proposta
+                                  if (hasProposal) ...[
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEAF5EE),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.access_time_filled_rounded, size: 12, color: Color(0xFF105B2C)),
+                                              SizedBox(width: 4),
+                                              Text(
+                                                'STATUS DA PROPOSTA',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF105B2C),
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          latestProposal!.protocol,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF718078),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      latestProposal.lineName,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF133625),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${latestProposal.bankName} • R\$ ${latestProposal.requestedAmount.toStringAsFixed(0)} (${latestProposal.installments}x)',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF105B2C),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF7FAF8),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: const Color(0xFFE5EDE8)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF105B2C)),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              '${latestProposal.statusLabel}: Dossiê enviado e em análise pelo banco parceiro.',
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: Color(0xFF133625),
+                                                fontWeight: FontWeight.w600,
+                                                height: 1.25,
+                                              ),
                                             ),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        latestProposal.lineName,
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF133625),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () {
+                                          Navigator.pop(dialogCtx);
+                                          CreditTrackingPage.open(context);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF105B2C),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(vertical: 10),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          elevation: 0,
+                                        ),
+                                        icon: const Icon(Icons.timeline_rounded, size: 16),
+                                        label: const Text(
+                                          'Ver andamento completo',
+                                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${latestProposal.bankName} • R\$ ${latestProposal.requestedAmount.toStringAsFixed(0)} (${latestProposal.installments}x)',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF105B2C),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF7FAF8),
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(color: const Color(0xFFE5EDE8)),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF105B2C)),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                '${latestProposal.statusLabel}: Dossiê enviado e em análise pelo banco parceiro.',
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: Color(0xFF133625),
-                                                  fontWeight: FontWeight.w600,
-                                                  height: 1.25,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            Navigator.pop(dialogCtx);
-                                            CreditTrackingPage.open(context);
-                                          },
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFF105B2C),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(vertical: 10),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                            elevation: 0,
-                                          ),
-                                          icon: const Icon(Icons.timeline_rounded, size: 16),
-                                          label: const Text(
-                                            'Ver andamento completo',
-                                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                       ),

@@ -32,12 +32,12 @@ class AppFlows {
         root: () => FlowEntry(id: 'credito', title: 'Crédito', builder: (_) => const CreditMarketplaceScreen()),
       );
 
-  /// 🟠 Minha pousada (terracota)
+  /// 🟢 Minha pousada (mesmo verde de Crescer)
   static void openPousada() => _c.openSession(
         id: 'pousada',
         title: 'Minha pousada',
         icon: Icons.cottage_rounded,
-        color: HubColors.terracotta,
+        color: HubColors.green,
         root: () => FlowEntry(id: 'pousada', title: 'Minha pousada', builder: (_) => const PropertyManagementScreen()),
       );
 

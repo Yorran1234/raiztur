@@ -6,12 +6,11 @@ import '../navigation/app_flows.dart';
 import '../navigation/flow_controller.dart';
 import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
 import 'login_screen.dart';
 
 /// Perfil: saudação, dados do produtor e da propriedade, números da pousada
-/// e, no fim, conta, pedidos, privacidade e sobre.
+/// e, no fim, pedidos de crédito e sair.
 /// Abre dentro do fluxo (com as barras superior e inferior), por cima do que
 /// está em andamento, sem apagar nada. Veja [AppFlows.openPerfil].
 class ProfilePage extends StatefulWidget {
@@ -21,7 +20,7 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-enum _View { menu, switchProperty, privacy, about }
+enum _View { menu, switchProperty }
 
 class _ProfilePageState extends State<ProfilePage> {
   _View _view = _View.menu;
@@ -68,43 +67,6 @@ class _ProfilePageState extends State<ProfilePage> {
               },
             );
           }),
-        );
-      case _View.privacy:
-        return FlowStepView(
-          activity: 'MEU PERFIL',
-          title: 'Privacidade e dados',
-          onBack: () => _go(_View.menu, forward: false),
-          children: const [
-            PlainCard(
-              child: Text(
-                'Os dados da propriedade, as fotos e os vídeos que você envia são usados para montar o seu produto turístico e o dossiê de crédito, com o seu consentimento (LGPD). '
-                'As fotos e vídeos ficam guardados no servidor do RaizTur e são analisados pela IA do Google Gemini. '
-                'O pedido de crédito só é enviado quando você confirma na tela de revisão.',
-                style: FlowText.body,
-              ),
-            ),
-          ],
-        );
-      case _View.about:
-        return FlowStepView(
-          activity: 'MEU PERFIL',
-          title: 'Sobre o RaizTur',
-          onBack: () => _go(_View.menu, forward: false),
-          children: [
-            PlainCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RaizTurTheme.buildLogo(size: 56),
-                  const SizedBox(height: 12),
-                  const Text('Crédito e turismo rural para o pequeno produtor do Cerrado.', style: FlowText.body),
-                  const SizedBox(height: 8),
-                  const Text('As orientações sobre crédito, documentos e regulamentação são uma ajuda inicial e devem ser confirmadas com o banco e os órgãos responsáveis.',
-                      style: FlowText.cardText),
-                ],
-              ),
-            ),
-          ],
         );
     }
   }
@@ -170,22 +132,12 @@ class _ProfilePageState extends State<ProfilePage> {
           hint: 'Hoje: ${formatReais(p.currentDailyRate)}',
         ),
         const SizedBox(height: 10),
-        const Text('Conta e ajuda', style: FlowText.cardTitle),
-        const SizedBox(height: 10),
-        ChoiceCard(
-          icon: Icons.account_circle_outlined,
-          title: user == null ? 'Entrar na minha conta' : 'Minha conta',
-          description: user == null ? 'Entrar ou criar conta' : 'Conectado como ${user['email'] ?? fullName}',
-          onTap: () => AuthModal.show(context, onAuthSuccess: () => setState(() {})),
-        ),
         ChoiceCard(
           icon: Icons.timeline_rounded,
           title: 'Meus pedidos de crédito',
           description: apps == 0 ? 'Nenhum pedido enviado' : (apps == 1 ? '1 pedido enviado' : '$apps pedidos enviados'),
           onTap: AppFlows.openTracking,
         ),
-        ChoiceCard(icon: Icons.privacy_tip_outlined, title: 'Privacidade e dados', description: 'Como usamos suas informações', onTap: () => _go(_View.privacy)),
-        ChoiceCard(icon: Icons.info_outline_rounded, title: 'Sobre o RaizTur', onTap: () => _go(_View.about)),
         ChoiceCard(
           icon: Icons.logout_rounded,
           title: 'Sair da conta',

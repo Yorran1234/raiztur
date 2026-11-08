@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/credit_application.dart';
 import '../theme/raiztur_theme.dart';
 import 'flow_controller.dart';
 
@@ -215,6 +216,71 @@ class FlowTopBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               const Spacer(),
+              // Símbolo de Notificação (ao lado esquerdo do Perfil)
+              AnimatedBuilder(
+                animation: Listenable.merge([
+                  ProposalNotifier.proposals,
+                  FlowController.instance,
+                ]),
+                builder: (ctx, _) {
+                  final hasProposals = ProposalNotifier.proposals.value.isNotEmpty;
+                  final inProgress = FlowController.instance.inProgress;
+                  final hasAlerts = hasProposals || inProgress.isNotEmpty;
+
+                  return Tooltip(
+                    message: 'Notificações',
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => RaizTurTheme.showNotificationBalloon(context),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFDFE8E0),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.02),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              hasAlerts
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_none_rounded,
+                              color: const Color(0xFF133625),
+                              size: 22,
+                            ),
+                            if (hasAlerts)
+                              Positioned(
+                                top: 9,
+                                right: 10,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFFB511),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 10),
               Tooltip(
                 message: 'Meu perfil',
                 child: Semantics(
@@ -225,10 +291,17 @@ class FlowTopBar extends StatelessWidget implements PreferredSizeWidget {
                     customBorder: const CircleBorder(),
                     onTap: onProfile,
                     child: Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(color: profileActive ? RaizTurTheme.forestGreen : const Color(0xFFD7F0E1), shape: BoxShape.circle),
-                      child: Icon(Icons.person_rounded, size: 28, color: profileActive ? Colors.white : RaizTurTheme.forestGreen),
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: profileActive ? RaizTurTheme.forestGreen : const Color(0xFFEAF5EE),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 26,
+                        color: profileActive ? Colors.white : RaizTurTheme.forestGreen,
+                      ),
                     ),
                   ),
                 ),

@@ -7,6 +7,7 @@ import '../navigation/app_flows.dart';
 import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/flow_ui.dart';
+import '../widgets/trail_background.dart';
 import 'regulation_page.dart';
 import 'tourism_product_builder_screen.dart';
 import 'tutorials_screen.dart';
@@ -153,92 +154,126 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   Widget _buildResult() {
     final d = JourneyStore.diagnosis.value!;
-    Widget chips(List<String> items, {required bool dark}) => Wrap(
-          spacing: 8,
-          runSpacing: 8,
+    Widget chips(List<String> items, {required bool isGreen}) => Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: items
               .map((t) => Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: dark ? RaizTurTheme.darkForest : const Color(0xFFE9A857),
-                      borderRadius: BorderRadius.circular(22),
+                      color: isGreen ? const Color(0xFFEAF5EE) : const Color(0xFFFFF3CD),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isGreen ? const Color(0xFFCBE5D3) : const Color(0xFFFFE599),
+                        width: 1,
+                      ),
                     ),
-                    child: Text(t, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: dark ? Colors.white : RaizTurTheme.darkForest)),
+                    child: Text(
+                      t,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: isGreen ? const Color(0xFF105B2C) : const Color(0xFF8F5A00),
+                      ),
+                    ),
                   ))
               .toList(),
         );
-    const label = TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Color(0xFF9A4A12));
 
     return FlowStepView(
       activity: 'DIAGNÓSTICO',
       title: 'Seu diagnóstico',
-      subtitle: d.byAi ? 'Feito pela IA da RaizTur.' : 'Diagnóstico inicial (a IA não respondeu agora; você pode tentar de novo).',
+      subtitle: d.byAi ? 'Análise gerada pela IA da RaizTur.' : 'Diagnóstico inicial para a sua propriedade.',
       onBack: _back,
       backLabel: 'Jornada',
       primaryLabel: 'Seguir para a próxima etapa',
       onPrimary: () => _go(_View.map),
       children: [
-        const Text('JÁ TEM', style: label),
-        const SizedBox(height: 8),
-        chips(JourneyStore.titles(JourneyStore.has.value, hasOptions), dark: true),
-        const SizedBox(height: 18),
-        const Text('QUER CRIAR', style: label),
-        const SizedBox(height: 8),
-        chips(JourneyStore.titles(JourneyStore.wants.value, wantOptions), dark: false),
-        const SizedBox(height: 18),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(color: const Color(0xFFF3DCC4), borderRadius: BorderRadius.circular(14)),
-          child: Text(d.challenge, style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w800, color: Color(0xFF8A3D0E))),
+        // Desafio central
+        HubWhiteCard(
+          icon: Icons.auto_awesome_rounded,
+          label: 'Desafio do seu turismo',
+          child: Text(
+            d.challenge,
+            style: const TextStyle(fontSize: 16, height: 1.35, fontWeight: FontWeight.w800, color: Color(0xFF133625)),
+          ),
         ),
+
+        // O que já existe
+        HubWhiteCard(
+          icon: Icons.cottage_rounded,
+          label: 'Já existe na propriedade',
+          child: chips(JourneyStore.titles(JourneyStore.has.value, hasOptions), isGreen: true),
+        ),
+
+        // O que deseja criar
+        HubWhiteCard(
+          icon: Icons.add_circle_outline_rounded,
+          label: 'O que deseja criar',
+          accent: const Color(0xFF8F5A00),
+          child: chips(JourneyStore.titles(JourneyStore.wants.value, wantOptions), isGreen: false),
+        ),
+
+        // Oportunidades mapeadas
         if (d.opportunities.isNotEmpty)
-          PlainCard(
+          HubWhiteCard(
+            icon: Icons.lightbulb_rounded,
+            label: 'Oportunidades mapeadas',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Oportunidades', style: FlowText.cardTitle),
-                const SizedBox(height: 6),
-                ...d.opportunities.map((o) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(Icons.lightbulb_outline_rounded, color: RaizTurTheme.forestGreen, size: 22),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(o, style: FlowText.body)),
-                      ]),
-                    )),
-              ],
+              children: d.opportunities
+                  .map((o) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(Icons.check_circle_rounded, color: Color(0xFF105B2C), size: 18),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(o, style: FlowText.body)),
+                          ],
+                        ),
+                      ))
+                  .toList(),
             ),
           ),
+
+        // Primeiros passos
         if (d.firstSteps.isNotEmpty)
-          PlainCard(
+          HubWhiteCard(
+            icon: Icons.flag_rounded,
+            label: 'Primeiros passos recomendados',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Primeiros passos', style: FlowText.cardTitle),
-                const SizedBox(height: 6),
-                ...List.generate(
-                  d.firstSteps.length,
-                  (i) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      CircleAvatar(
-                        radius: 13,
-                        backgroundColor: RaizTurTheme.mintLight,
-                        child: Text('${i + 1}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: RaizTurTheme.forestGreen)),
+              children: List.generate(
+                d.firstSteps.length,
+                (i) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: const BoxDecoration(color: Color(0xFFEAF5EE), shape: BoxShape.circle),
+                        child: Center(
+                          child: Text('${i + 1}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF105B2C))),
+                        ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(child: Text(d.firstSteps[i], style: FlowText.body)),
-                    ]),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
+
         if (!d.byAi) ...[
           SecondaryButton(label: 'Tentar com a IA de novo', icon: Icons.refresh_rounded, onPressed: _diagnose),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
         ],
         SecondaryButton(label: 'Refazer o diagnóstico', icon: Icons.edit_outlined, onPressed: () => _go(_View.has, forward: false)),
       ],
@@ -312,14 +347,20 @@ class _JourneyScreenState extends State<JourneyScreen> {
         ];
         final next = steps.indexWhere((s) => !s.done);
 
-        return FlowStepView(
-          activity: 'CRESCER MEU NEGÓCIO',
-          title: 'Sua jornada no turismo',
-          subtitle: next < 0 ? 'Você passou por todas as etapas!' : 'Siga as etapas. A próxima é: ${steps[next].title}.',
-          onBack: () => FlowNav.exit(context),
-          backLabel: 'Início',
+        // só o fundo é animado; o conteúdo da trilha fica igual por cima
+        return Stack(
           children: [
-            _TrailMap(steps: steps, next: next),
+            const Positioned.fill(child: TrailBackground()),
+            FlowStepView(
+              activity: 'CRESCER MEU NEGÓCIO',
+              title: 'Sua jornada no turismo',
+              subtitle: next < 0 ? 'Você passou por todas as etapas!' : 'Siga as etapas. A próxima é: ${steps[next].title}.',
+              onBack: () => FlowNav.exit(context),
+              backLabel: 'Início',
+              children: [
+                _TrailMap(steps: steps, next: next),
+              ],
+            ),
           ],
         );
       },
@@ -348,7 +389,7 @@ class _TrailMap extends StatelessWidget {
   static const _palette = [
     (HubColors.green, HubColors.greenEnd),
     (HubColors.gold, HubColors.goldEnd),
-    (HubColors.terracotta, HubColors.terracottaEnd),
+    (HubColors.moss, HubColors.mossEnd),
   ];
 
   @override
