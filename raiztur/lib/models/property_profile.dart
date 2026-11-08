@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 class PropertyProfile {
+  /// id da propriedade inicial, ainda sem dados do produtor
+  static const blankId = 'prop_minha';
+
+  bool get isBlank => id == blankId;
+
   final String id;
   final String name;
   final String producerName;
@@ -80,48 +85,62 @@ class PropertyProfile {
   }
 }
 
-// Lista de propriedades disponíveis para o produtor alternar (RF04 - Suporte a mais de uma propriedade)
-final List<PropertyProfile> initialMockProperties = [
-  // Persona de demonstração: Valdecir Júnior (ver models/demo_persona.dart)
-  const PropertyProfile(
-    id: 'prop_pesque_pague_fama',
-    name: 'Pesque Pague Fama',
-    producerName: 'Valdecir Júnior',
-    producerCpf: '123.456.789-00',
-    producerPhone: '(64) 99876-5432',
-    municipality: 'Perto da Cachoeira Fama - GO',
-    region: 'Goiás • virando o EcoPark Fama',
-    areaHectares: 20.0,
-    currentRooms: 0,
-    currentDailyRate: 60.0,
-    projectedDailyRate: 150.0,
-    occupancyRate: 35.0,
-    ruralActivities: [
-      'Pesque e pague',
-      'Restaurante de culinária local',
-      'Lago iluminado à noite',
-      'Passeio até a Cachoeira Fama',
-    ],
-    infrastructure: [
-      'Lagos de pesca',
-      'Restaurante',
-      'Pérgola iluminada para eventos',
-      'Estacionamento',
-    ],
-    lgpdConsent: true,
-    tourismVocationalFocus: 'Pesca, comida da roça e lazer em família',
-    photos: [
-      'assets/fama/fama-entrada-noite.jpg',
-      'assets/fama/fama-lago-noite.jpg',
-      'assets/fama/fama-obras.jpg',
-      'assets/fama/ecopark-fama.jpg',
-    ],
-  ),
-];
+/// Propriedade inicial, vazia: o produtor preenche com os dados dele.
+/// Ao entrar, [PropertySelection.applyUser] coloca o nome, a propriedade e
+/// a cidade da conta.
+const PropertyProfile blankProperty = PropertyProfile(
+  id: PropertyProfile.blankId,
+  name: 'Minha propriedade',
+  producerName: 'Produtor',
+  producerCpf: '',
+  producerPhone: '',
+  municipality: '',
+  region: '',
+  areaHectares: 0,
+  currentRooms: 0,
+  currentDailyRate: 0,
+  projectedDailyRate: 0,
+  occupancyRate: 0,
+  ruralActivities: [],
+  infrastructure: [],
+  tourismVocationalFocus: 'Cadastre as atividades da sua propriedade',
+  photos: [],
+);
 
+// Propriedades do produtor (RF04 - suporte a mais de uma propriedade)
+final List<PropertyProfile> initialMockProperties = [blankProperty];
 
 /// Propriedade escolhida, compartilhada entre Pousada e Perfil.
 class PropertySelection {
   static final ValueNotifier<int> index = ValueNotifier(0);
   static PropertyProfile get current => initialMockProperties[index.value.clamp(0, initialMockProperties.length - 1)];
+
+  /// Coloca os dados da conta (nome, propriedade, cidade) na propriedade
+  /// inicial. Só troca o que veio preenchido.
+  static void applyUser({String? name, String? phone, String? cpf, String? propertyName, String? city}) {
+    String? v(String? s) => (s != null && s.trim().isNotEmpty) ? s.trim() : null;
+    final i = initialMockProperties.indexWhere((p) => p.id == PropertyProfile.blankId);
+    final base = i >= 0 ? initialMockProperties[i] : blankProperty;
+    final p = base.copyWith(
+      producerName: v(name),
+      producerPhone: v(phone),
+      producerCpf: v(cpf),
+      name: v(propertyName),
+      municipality: v(city),
+    );
+    if (i >= 0) {
+      initialMockProperties[i] = p;
+    } else {
+      initialMockProperties.insert(0, p);
+    }
+    index.value = 0;
+  }
+
+  /// Ao sair da conta: volta à propriedade vazia.
+  static void reset() {
+    initialMockProperties
+      ..clear()
+      ..add(blankProperty);
+    index.value = 0;
+  }
 }

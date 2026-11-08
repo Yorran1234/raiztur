@@ -11,15 +11,21 @@
  *    desenho da experiência (storytelling, momentos "uau", regras),
  *    validação, acesso ao mercado e avaliação contínua.
  */
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import { geminiService } from './gemini.service';
+import { storage, UPLOAD_DIR } from './storage.service';
+import { openaiService } from './openai.service';
+
+export { UPLOAD_DIR };
 
 const API_BASE = 'https://generativelanguage.googleapis.com';
 
-export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || './uploads');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+/** Itens escolhidos na trilha (diagnóstico: já tem / quer criar). */
+export interface TrailChoices {
+  has: string[];
+  wants: string[];
+}
 
 export interface MediaRef {
   mediaId: string;
@@ -61,15 +67,15 @@ export class FormatterService {
   // Arquivos
   // -----------------------------------------------------------
 
-  saveFile(buffer: Buffer, mimeType: string): { fileName: string } {
+  async saveFile(buffer: Buffer, mimeType: string): Promise<{ fileName: string }> {
     const ext = (mimeType.split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 5);
     const fileName = `${crypto.randomUUID()}.${ext}`;
-    fs.writeFileSync(path.join(UPLOAD_DIR, fileName), buffer);
+    await storage.put(fileName, buffer, mimeType);
     return { fileName };
   }
 
-  private readFile(fileName: string): Buffer {
-    return fs.readFileSync(path.join(UPLOAD_DIR, path.basename(fileName)));
+  private readFile(fileName: string): Promise<Buffer> {
+    return storage.read(fileName);
   }
 
   /** Envia um arquivo grande (vídeo) para a Files API do Gemini e espera ficar ativo. */
@@ -112,7 +118,7 @@ export class FormatterService {
   }
 
   private async mediaPart(m: MediaRef): Promise<any> {
-    const buffer = this.readFile(m.fileName);
+    const buffer = await this.readFile(m.fileName);
     if (m.kind === 'video' || buffer.length > 7 * 1024 * 1024) {
       const uri = await this.uploadToGemini(buffer, m.mimeType, `${m.area}-${m.mediaId}`);
       return { file_data: { mime_type: m.mimeType, file_uri: uri } };
@@ -270,12 +276,21 @@ Responda neste JSON:
     }], 45000);
   }
 
-  /** Passo 4: para o conceito escolhido, mostra o depois de cada espaço e o que investir. */
-  async visualize(analysis: any, concept: any, media: MediaRef[]): Promise<any> {
+  /**
+   * Passo 4: para o conceito escolhido, mostra o depois de cada espaço e o que investir.
+   * Melhorias e imagens vêm da OpenAI (API do ChatGPT) quando OPENAI_API_KEY
+   * está configurada. A imagem do depois só é gerada a partir de FOTOS (vídeo
+   * não vira imagem) e mostra só os itens que o produtor escolheu na trilha.
+   */
+  async visualize(analysis: any, concept: any, media: MediaRef[], trail: TrailChoices = { has: [], wants: [] }): Promise<any> {
     const spaces = (analysis.spaces || []).filter((s: any) => (concept.spaceIds || []).includes(s.id)).slice(0, 3);
+    const wants = trail.wants.filter(Boolean).slice(0, 12);
+    const has = trail.has.filter(Boolean).slice(0, 12);
+    const trailText = wants.length || has.length
+      ? `\n\nEscolhas do produtor na trilha (use SÓ estas melhorias; não invente estruturas fora delas):\n- Já tem: ${has.join(', ') || 'não informado'}\n- Quer criar: ${wants.join(', ') || 'não informado'}`
+      : '';
 
-    const plan = await this.generateJson([{
-      text: `Produto escolhido pelo produtor:\n${JSON.stringify(concept, null, 2)}\n\nEspaços usados:\n${JSON.stringify(spaces, null, 2)}\n\nPara cada espaço, diga o que precisa ser feito para receber esse produto e quanto custa. Responda neste JSON:
+    const planPrompt = `Produto escolhido pelo produtor:\n${JSON.stringify(concept, null, 2)}\n\nEspaços usados:\n${JSON.stringify(spaces, null, 2)}${trailText}\n\nPara cada espaço, diga o que precisa ser feito para receber esse produto e quanto custa. Responda neste JSON:
 {
   "spaces": [{
     "spaceId": "s1",
@@ -294,8 +309,11 @@ Responda neste JSON:
   "notes": "1 frase lembrando que os valores são estimativas e devem ser orçados com fornecedores locais"
 }
 costMin e costMax são o custo TOTAL do item (já multiplicado pela quantidade), incluindo instalação simples.
-Itens "essencial" são o mínimo para começar a vender com segurança e qualidade; "depois" melhora a experiência e pode vir com o tempo.`,
-    }]);
+Itens "essencial" são o mínimo para começar a vender com segurança e qualidade; "depois" melhora a experiência e pode vir com o tempo.`;
+
+    const plan = openaiService.enabled
+      ? await openaiService.json(METHOD_GUIDE, planPrompt)
+      : await this.generateJson([{ text: planPrompt }]);
 
     const mediaById = new Map(media.map((m) => [m.mediaId, m]));
     const result = await Promise.all(spaces.map(async (s: any) => {
@@ -303,12 +321,16 @@ Itens "essencial" são o mínimo para começar a vender com segurança e qualida
       const photo = (s.mediaIds || []).map((id: string) => mediaById.get(id)).find((m: MediaRef | undefined) => m?.kind === 'photo');
 
       let after: { data: Buffer; mimeType: string } | null = null;
+      // só foto vira imagem do depois (vídeo não gera melhoria)
       if (photo && p.imagePrompt) {
-        after = await this.generateAfterImage(
-          this.readFile(photo.fileName),
-          photo.mimeType,
-          `${p.imagePrompt}\nPhotorealistic edit of this exact photo for a rural tourism experience in the Brazilian Cerrado. Keep the same camera angle, buildings, terrain and vegetation. Do not add text or logos.`,
-        );
+        const chosen = wants.length
+          ? `\nOnly add improvements related to what the owner chose: ${wants.join(', ')}. Do not add any other structure.`
+          : '';
+        const prompt = `${p.imagePrompt}${chosen}\nPhotorealistic edit of this exact photo for a rural tourism experience in the Brazilian Cerrado. Keep the same camera angle, buildings, terrain and vegetation. Do not add text or logos.`;
+        const buffer = await this.readFile(photo.fileName);
+        after = openaiService.enabled
+          ? await openaiService.editPhoto(buffer, photo.mimeType, prompt)
+          : await this.generateAfterImage(buffer, photo.mimeType, prompt);
       }
 
       const items: InfraItem[] = (p.items || []).map((i: any) => ({

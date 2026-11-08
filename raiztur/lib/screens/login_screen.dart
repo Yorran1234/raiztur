@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../models/credit_application.dart';
+import '../models/journey.dart';
+import '../models/regulation.dart';
+import '../navigation/flow_controller.dart';
 import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
@@ -14,15 +18,31 @@ class AppSession {
 
   static void enter() => loggedIn.value = true;
 
+  /// Sai da conta e apaga os dados da sessão (diagnóstico, pedidos e
+  /// propriedade), para a próxima pessoa começar do zero.
   static void logout() {
     ApiService.logout();
+    JourneyStore.has.value = {};
+    JourneyStore.wants.value = {};
+    JourneyStore.diagnosis.value = null;
+    JourneyStore.visited.value = {};
+    JourneyStore.completed.value = {};
+    mockCreditApplications.clear();
+    ProposalNotifier.proposals.value = [];
+    RegulationStore.activities.value = {};
+    RegulationStore.operating.value = null;
+    RegulationStore.statuses.value = {};
+    // fecha os fluxos abertos (produto, crédito, quartos...) e esquece as fotos
+    FlowController.instance.clearAll();
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
     loggedIn.value = false;
   }
 }
 
-/// Tela de entrada. Para a demonstração, tocar em "Entrar" já entra no app,
-/// mesmo com os campos vazios. Se e-mail e senha forem preenchidos, tenta
-/// também entrar na conta do servidor (sem travar se ele estiver fora do ar).
+/// Tela de entrada: só entra com uma conta criada (e-mail ou celular e
+/// senha). Quem não tem conta usa "Criar conta".
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -35,6 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   bool _hidePass = true;
   bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -43,20 +64,31 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Só entra com uma conta criada: e-mail (ou celular) e senha certos.
   Future<void> _enter() async {
     final user = _userCtrl.text.trim();
     final pass = _passCtrl.text.trim();
-    if (user.isNotEmpty && pass.isNotEmpty) {
-      setState(() => _loading = true);
-      try {
-        await ApiService.login(emailOrPhone: user, password: pass).timeout(const Duration(seconds: 4));
-      } catch (_) {
-        // servidor fora do ar: entra assim mesmo (modo demonstração)
-      }
-      if (!mounted) return;
-      setState(() => _loading = false);
+    if (user.isEmpty || pass.isEmpty) {
+      setState(() => _error = 'Preencha o e-mail (ou celular) e a senha.');
+      return;
     }
-    AppSession.enter();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    Map<String, dynamic> res;
+    try {
+      res = await ApiService.login(emailOrPhone: user, password: pass).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      res = {'success': false, 'error': 'Não foi possível entrar agora. Confira a internet e tente de novo.'};
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (res['success'] == true) {
+      AppSession.enter();
+    } else {
+      setState(() => _error = (res['error'] as String?) ?? 'E-mail ou senha incorretos.');
+    }
   }
 
   @override
@@ -140,6 +172,17 @@ class _LoginScreenState extends State<LoginScreen> {
               child: const Text('Esqueci a senha', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
             ),
           ),
+          if (_error != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                const Icon(Icons.error_outline_rounded, color: Color(0xFFB3261E), size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_error!, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFFB3261E)))),
+              ]),
+            ),
           const SizedBox(height: 4),
           _EnterButton(loading: _loading, onPressed: _loading ? null : _enter),
           const SizedBox(height: 12),

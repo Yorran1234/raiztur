@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../models/journey.dart';
 import '../services/api_service.dart';
 import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
@@ -125,6 +126,7 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     if (p != null && p['analysis'] != null) {
       _product = p;
       _step = p['visualization'] != null ? _Step.result : _Step.concepts;
+      if (p['visualization'] != null) JourneyStore.complete('produto');
     }
   }
 
@@ -274,6 +276,8 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
       final res = await ApiService.visualizeTourismProduct(_product!['id'], conceptId);
       if (!mounted) return;
       setState(() => _product = res);
+      // produto montado: conclui a etapa "Produto turístico" da trilha
+      JourneyStore.complete('produto');
       _go(_Step.result);
     } catch (e) {
       if (!mounted) return;
@@ -451,7 +455,7 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
           step: 6,
           totalSteps: _totalSteps,
           title: 'Mostre: $_area',
-          subtitle: 'Tire uma foto ou grave um vídeo de até 30 segundos.',
+          subtitle: 'Tire uma foto ou grave um vídeo de até 30 segundos. A imagem de como fica depois é feita só a partir de fotos.',
           answers: [
             ..._answersUntil(_Step.area),
             FlowAnswer('Lugar', _area, onEdit: () => _go(_Step.area, forward: false)),
@@ -1041,6 +1045,7 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
                 if (imageId != null)
                   Image.network(
                     ApiService.mediaUrl(imageId),
+                    headers: ApiService.authHeaders,
                     fit: BoxFit.cover,
                     loadingBuilder: (c, child, p) => p == null ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
                     errorBuilder: (c, e, st) => const Center(child: Icon(Icons.broken_image_outlined, color: RaizTurTheme.textMuted)),
@@ -1083,6 +1088,19 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (afterId == null) ...[
+                  Row(children: [
+                    const Icon(Icons.info_outline_rounded, size: 18, color: RaizTurTheme.textMuted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        beforeIsPhoto ? 'A imagem do depois não ficou pronta desta vez.' : 'Este lugar só tem vídeo: a imagem do depois é feita só a partir de fotos.',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: RaizTurTheme.textMuted),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                ],
                 const Text('COMO FICA', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
                 const SizedBox(height: 4),
                 Text(s['afterDescription']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textDark)),

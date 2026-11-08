@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
-import '../models/demo_persona.dart';
 import '../models/property_profile.dart';
 import '../navigation/app_flows.dart';
 import '../navigation/flow_controller.dart';
@@ -60,7 +59,7 @@ class _ProfilePageState extends State<ProfilePage> {
             return ChoiceCard(
               icon: Icons.cottage_outlined,
               title: x.name,
-              description: '${x.municipality} • ${x.areaHectares} ha',
+              description: x.municipality.isEmpty ? 'Sem endereço cadastrado' : x.municipality,
               state: i == PropertySelection.index.value ? ChoiceState.selected : ChoiceState.normal,
               onTap: () {
                 PropertySelection.index.value = i;
@@ -80,12 +79,13 @@ class _ProfilePageState extends State<ProfilePage> {
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
     final apps = ProposalNotifier.proposals.value.length;
-    final revenue = p.projectedDailyRate * 30 * (p.occupancyRate / 100);
+    final revenue = p.currentDailyRate * p.currentRooms * 30 * (p.occupancyRate / 100);
+    final hasNumbers = p.currentRooms > 0 && p.currentDailyRate > 0;
 
     return FlowStepView(
       activity: 'MEU PERFIL',
       title: '$greeting, $firstName',
-      subtitle: 'Produtor(a): $fullName • ${p.municipality}',
+      subtitle: ['Produtor(a): $fullName', p.municipality].where((s) => s.isNotEmpty).join(' • '),
       onBack: () => FlowNav.close(context),
       backLabel: 'Fechar',
       children: [
@@ -108,30 +108,40 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(height: 14),
         _PropertyHero(property: p),
         const SizedBox(height: 16),
-        _Metric(
-          icon: Icons.payments_outlined,
-          label: 'Faturamento estimado',
-          value: '${formatReais(revenue)} por mês',
-          hint: '+${formatReais(p.projectedDailyRate - p.currentDailyRate)} por diária com melhorias',
-        ),
-        _Metric(
-          icon: Icons.bar_chart_rounded,
-          label: 'Ocupação estimada',
-          value: '${p.occupancyRate.toStringAsFixed(0)}%',
-          hint: '+65% de turistas na região',
-        ),
-        _Metric(
-          icon: Icons.bed_outlined,
-          label: 'Acomodações ativas',
-          value: '${p.currentRooms} quartos',
-          hint: '${p.areaHectares} hectares cadastrados',
-        ),
-        _Metric(
-          icon: Icons.star_border_rounded,
-          label: 'Diária média projetada',
-          value: formatReais(p.projectedDailyRate),
-          hint: 'Hoje: ${formatReais(p.currentDailyRate)}',
-        ),
+        // Números da pousada: só aparecem quando há dados cadastrados
+        if (!hasNumbers)
+          ChoiceCard(
+            icon: Icons.bar_chart_rounded,
+            title: 'Cadastre os dados da pousada',
+            description: 'Quartos, diária e ocupação aparecem aqui',
+            onTap: AppFlows.openPousada,
+          )
+        else ...[
+          _Metric(
+            icon: Icons.payments_outlined,
+            label: 'Faturamento estimado',
+            value: '${formatReais(revenue)} por mês',
+            hint: 'Diária média × ocupação',
+          ),
+          _Metric(
+            icon: Icons.bar_chart_rounded,
+            label: 'Ocupação estimada',
+            value: '${p.occupancyRate.toStringAsFixed(0)}%',
+            hint: 'Dos dias do mês',
+          ),
+          _Metric(
+            icon: Icons.bed_outlined,
+            label: 'Acomodações ativas',
+            value: '${p.currentRooms} quartos',
+            hint: p.areaHectares > 0 ? '${p.areaHectares} hectares cadastrados' : 'Área ainda não informada',
+          ),
+          _Metric(
+            icon: Icons.star_border_rounded,
+            label: 'Diária média',
+            value: formatReais(p.currentDailyRate),
+            hint: p.projectedDailyRate > p.currentDailyRate ? 'Com melhorias: ${formatReais(p.projectedDailyRate)}' : 'Preço por noite hoje',
+          ),
+        ],
         const SizedBox(height: 10),
         ChoiceCard(
           icon: Icons.timeline_rounded,
@@ -153,13 +163,14 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
-/// Foto da propriedade com selo, nome, região e cadastros.
+/// Foto da propriedade com nome e local.
 class _PropertyHero extends StatelessWidget {
   final PropertyProfile property;
   const _PropertyHero({required this.property});
 
   @override
   Widget build(BuildContext context) {
+    final place = [property.municipality, property.region].where((s) => s.isNotEmpty).join(" • ");
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: ConstrainedBox(
@@ -167,11 +178,7 @@ class _PropertyHero extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 220),
         child: Stack(
           children: [
-            Positioned.fill(child: Image.asset(
-              DemoPersona.planPhoto,
-              fit: BoxFit.cover,
-              errorBuilder: (c, e, s) => Container(color: HubColors.greenEnd),
-            )),
+            Positioned.fill(child: _heroPhoto(property)),
             // escurece a foto para o texto ficar legível
             const Positioned.fill(child: DecoratedBox(
               decoration: BoxDecoration(
@@ -188,39 +195,12 @@ class _PropertyHero extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: HubColors.gold, width: 1.5),
-                    ),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.verified_rounded, size: 17, color: HubColors.gold),
-                      SizedBox(width: 6),
-                      Flexible(child: Text('Propriedade verificada', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: HubColors.gold))),
-                    ]),
-                  ),
-                  const SizedBox(height: 70),
+                  const SizedBox(height: 96),
                   Text(property.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white)),
-                  const SizedBox(height: 2),
-                  Text('${property.municipality} • ${property.region}', style: const TextStyle(fontSize: 14.5, color: Colors.white)),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: const ['CAF', 'CAR', 'Cadastur']
-                        .map((t) => Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(10)),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                              ]),
-                            ))
-                        .toList(),
-                  ),
+                  if (place.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(place, style: const TextStyle(fontSize: 14.5, color: Colors.white)),
+                  ],
                 ],
               ),
             ),
@@ -267,4 +247,18 @@ class _Metric extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Foto da propriedade (link ou arquivo do app); sem foto, degradê verde.
+Widget _heroPhoto(PropertyProfile p) {
+  const fallback = DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: [Color(0xFF2E8B57), HubColors.greenEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
+    ),
+    child: Center(child: Icon(Icons.cottage_rounded, size: 72, color: Color(0x33FFFFFF))),
+  );
+  if (p.photos.isEmpty) return fallback;
+  final src = p.photos.first;
+  Widget err(BuildContext c, Object e, StackTrace? s) => fallback;
+  return src.startsWith('http') ? Image.network(src, fit: BoxFit.cover, errorBuilder: err) : Image.asset(src, fit: BoxFit.cover, errorBuilder: err);
 }

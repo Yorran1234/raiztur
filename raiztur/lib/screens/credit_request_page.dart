@@ -64,7 +64,7 @@ class _CreditRequestPageState extends State<CreditRequestPage> {
   late double _customAmount = _round5k(widget.initialAmount ?? 50000).clamp(_minAmount, _maxAmount).toDouble();
 
   CreditOffer get offer => widget.offer;
-  final PropertyProfile _property = initialMockProperties.first;
+  PropertyProfile get _property => PropertySelection.current;
 
   static double _round5k(double v) => ((v / 5000).round().clamp(1, 60)) * 5000.0;
 

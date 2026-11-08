@@ -9,6 +9,7 @@ import 'package:verdex/models/journey.dart';
 import 'package:verdex/models/regulation.dart';
 import 'package:verdex/screens/journey_screen.dart';
 import 'package:verdex/screens/login_screen.dart';
+import 'package:verdex/services/api_service.dart';
 import 'package:verdex/models/credit_application.dart';
 import 'package:verdex/models/credit_documents.dart';
 import 'package:verdex/models/credit_offer.dart';
@@ -115,7 +116,7 @@ void main() {
 
     // ---------------- Navegação por cards ----------------
 
-    testWidgets('Login: entra só tocando em Entrar e Sair volta para o login (${w}px)', (tester) async {
+    testWidgets('Login: só entra com conta criada e Sair volta para o login (${w}px)', (tester) async {
       await setSize(tester, size);
       AppSession.loggedIn.value = false;
       addTearDown(() => AppSession.loggedIn.value = true);
@@ -124,11 +125,34 @@ void main() {
       expect(find.text('Que bom ter você de volta!'), findsOneWidget);
       expect(find.text('O que você quer fazer hoje?'), findsNothing);
 
-      // campos vazios: o botão já entra
-      await tester.ensureVisible(find.text('Entrar').last);
-      await tester.tap(find.text('Entrar').last);
-      await tester.pumpAndSettle();
+      Future<void> tapEnter() async {
+        await tester.ensureVisible(find.text('Entrar').last);
+        await tester.tap(find.text('Entrar').last);
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+        await tester.pumpAndSettle();
+      }
+
+      // campos vazios: não entra
+      await tapEnter();
+      expect(find.text('Preencha o e-mail (ou celular) e a senha.'), findsOneWidget);
+      expect(find.text('O que você quer fazer hoje?'), findsNothing);
+
+      // conta que não existe: não entra
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'ninguem@teste.com');
+      await tester.enterText(fields.at(1), 'senhaerrada');
+      await tapEnter();
+      expect(find.text('E-mail ou senha incorretos.'), findsOneWidget);
+      expect(find.text('O que você quer fazer hoje?'), findsNothing);
+
+      // conta criada: entra
+      final email = 'produtor${w.toInt()}_${DateTime.now().microsecondsSinceEpoch}@teste.com';
+      LocalAccountDatabase.saveAccount(name: 'Maria Souza', email: email, password: 'segredo123', propertyName: 'Sítio Boa Vista', city: 'Pirenópolis - GO');
+      await tester.enterText(fields.at(0), email);
+      await tester.enterText(fields.at(1), 'segredo123');
+      await tapEnter();
       expect(find.text('O que você quer fazer hoje?'), findsOneWidget);
+      expect(find.textContaining('Maria'), findsWidgets);
 
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
@@ -230,12 +254,11 @@ void main() {
       // Perfil abre por cima e fecha sem perder a etapa
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
-      expect(find.textContaining(', Valdecir'), findsOneWidget);
-      expect(find.text('Propriedade verificada'), findsOneWidget);
-      expect(find.textContaining('Pesque Pague Fama'), findsWidgets, reason: 'dados da propriedade no perfil');
-      expect(find.text('Cadastur'), findsWidgets);
-      await scrollTo(tester, find.text('Faturamento estimado'));
-      await scrollTo(tester, find.text('Diária média projetada'));
+      // sem conta: dados vazios, prontos para o produtor preencher
+      expect(find.textContaining(', Produtor'), findsOneWidget);
+      expect(find.textContaining('Minha propriedade'), findsWidgets, reason: 'propriedade no perfil');
+      expect(find.textContaining('Valdecir'), findsNothing);
+      await scrollTo(tester, find.text('Cadastre os dados da pousada'));
       await scrollTo(tester, find.text('Meus pedidos de crédito'));
       await scrollToTop(tester);
       await tapBack(tester);
@@ -294,8 +317,12 @@ void main() {
       await scrollTo(tester, find.text('O QUE DESEJA CRIAR'));
 
       await tapButton(tester, 'Seguir para a próxima etapa');
-      expect(find.text('Sua jornada no turismo'), findsOneWidget);
-      expect(find.text('Feito ✓'), findsOneWidget);
+      // a trilha rola sozinha até a etapa atual
+      await tester.pumpAndSettle();
+      // diagnóstico feito: a trilha avança e a próxima etapa é o Produto turístico
+      expect(find.text('Feito'), findsOneWidget);
+      expect(find.textContaining('Mostre a propriedade em fotos'), findsOneWidget);
+      expect(find.text('Você está aqui'), findsOneWidget);
       expect(RegulationStore.activities.value, containsAll(['restaurante', 'hospedagem', 'piscina', 'eventos', 'obras']));
     });
 
@@ -506,13 +533,8 @@ void main() {
 
       await tapText(tester, 'Ver meus quartos');
       expect(find.text('Seus quartos'), findsOneWidget);
-      // chalés previstos no plano do EcoPark Fama: começam fechados
-      expect(find.text('Chalé do Lago'), findsOneWidget);
-      expect(find.text('Recebendo hóspedes'), findsNothing);
-      final firstSwitch = find.byType(SwitchListTile).first;
-      await tester.tap(firstSwitch);
-      await tester.pumpAndSettle();
-      expect(find.text('Recebendo hóspedes'), findsOneWidget);
+      // conta nova: começa sem quartos
+      expect(find.text('Nenhum quarto cadastrado'), findsOneWidget);
 
       await tapButton(tester, 'Adicionar um quarto');
       await tapText(tester, 'Chalé');
@@ -521,7 +543,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapButton(tester, 'Continuar');
       expect(find.text('Quanto vai cobrar por noite?'), findsOneWidget);
-      await tapText(tester, 'Diária projetada com melhorias');
+      await tapText(tester, 'Com mais conforto');
       await tapText(tester, 'Sim, já está pronto');
       expect(find.text('Confira o novo quarto'), findsOneWidget);
       expect(find.textContaining('Chalé do Pequi', findRichText: true), findsOneWidget);
@@ -529,6 +551,11 @@ void main() {
       expect(find.text('Quarto adicionado!'), findsOneWidget);
       await tapButton(tester, 'Ver meus quartos');
       await scrollTo(tester, find.text('Chalé do Pequi'));
+      // abre e fecha para hóspedes
+      expect(find.text('Recebendo hóspedes'), findsOneWidget);
+      await tester.tap(find.byType(SwitchListTile).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Fechado'), findsOneWidget);
     });
 
     testWidgets('Pousada: números e atividades (${w}px)', (tester) async {
@@ -536,11 +563,11 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: PropertyManagementScreen()));
       await tester.pumpAndSettle();
       await tapText(tester, 'Ver como está a pousada');
-      await scrollTo(tester, find.text('Ganho estimado por mês'));
+      expect(find.text('Ainda não há números'), findsOneWidget);
       await tapBack(tester);
       await tester.pumpAndSettle();
       await tapText(tester, 'Atividades da propriedade');
-      expect(find.byIcon(Icons.eco_rounded), findsWidgets);
+      expect(find.text('Nenhuma atividade cadastrada'), findsOneWidget);
     });
 
     testWidgets('EduTur: vídeos direto, filtro por tema e busca (${w}px)', (tester) async {

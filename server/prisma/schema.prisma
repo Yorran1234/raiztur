@@ -181,12 +181,14 @@ model TutorialVideo {
 // Fotos e vídeos enviados pelo produtor e imagens geradas pela IA
 model MediaAsset {
   id        String   @id @default(uuid())
+  userId    String?  // dono do arquivo: só ele pode ver
   kind      String   // "photo", "video", "generated"
   mimeType  String
   fileName  String   // nome do arquivo no diretório de uploads
   size      Int
   createdAt DateTime @default(now())
 
+  @@index([userId])
   @@map("media_assets")
 }
 

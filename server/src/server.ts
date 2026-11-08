@@ -3,11 +3,11 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, Prisma } from '@prisma/client';
-import path from 'path';
 import jwt from 'jsonwebtoken';
 import { authMiddleware, AuthRequest, generateToken } from './middleware/auth';
 import { geminiService } from './services/gemini.service';
-import { formatterService, UPLOAD_DIR, MediaRef } from './services/formatter.service';
+import { formatterService, MediaRef } from './services/formatter.service';
+import { storage } from './services/storage.service';
 
 dotenv.config();
 
@@ -206,7 +206,9 @@ app.get('/api/credit-offers/:id', async (req: Request, res: Response) => {
 // -------------------------------------------------------------
 app.post('/api/simulations', async (req: Request, res: Response) => {
   try {
-    const { creditOfferId, requestedAmount, termMonths, estimatedInstallment, destinationNotes, userId } = req.body;
+    const { creditOfferId, requestedAmount, termMonths, estimatedInstallment, destinationNotes } = req.body;
+    // dono vem do token (nunca do corpo): ninguém registra pedido em nome de outro
+    const userId = optionalUserId(req);
     
     const simulation = await prisma.creditSimulation.create({
       data: {
@@ -230,9 +232,24 @@ app.post('/api/simulations', async (req: Request, res: Response) => {
   }
 });
 
-// Listar propostas de um usuário
-app.get('/api/simulations/user/:userId', async (req: Request, res: Response) => {
+// Listar propostas do usuário logado (só as dele)
+app.get('/api/simulations/me', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
+    const list = await prisma.creditSimulation.findMany({
+      where: { userId: req.userId },
+      include: { creditOffer: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(list);
+  } catch (error) {
+    res.status(500).json({ error: 'Erro ao listar propostas.' });
+  }
+});
+
+// Rota antiga: só aceita o próprio id
+app.get('/api/simulations/user/:userId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    if (req.params.userId !== req.userId) return res.status(403).json({ error: 'Você só pode ver os seus pedidos.' });
     const list = await prisma.creditSimulation.findMany({
       where: { userId: req.params.userId },
       include: { creditOffer: true },
@@ -261,11 +278,13 @@ app.get('/api/tutorials', async (_req: Request, res: Response) => {
 // -------------------------------------------------------------
 // PROPRIEDADES / POUSADA (RF03, RF04)
 // -------------------------------------------------------------
-app.get('/api/properties/default', async (_req: Request, res: Response) => {
+// Propriedade do usuário logado (sem dados de outros produtores)
+app.get('/api/properties/default', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const property = await prisma.property.findFirst({
+      where: { userId: req.userId },
       include: {
-        user: true,
+        user: { select: { id: true, name: true, email: true, phone: true } },
         renovations: {
           include: { items: true },
         },
@@ -303,13 +322,19 @@ app.post('/api/properties', authMiddleware, async (req: AuthRequest, res: Respon
 // -------------------------------------------------------------
 // PLANEJADOR DE REFORMA IA
 // -------------------------------------------------------------
-app.post('/api/renovations/plan', async (req: Request, res: Response) => {
+app.post('/api/renovations/plan', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { propertyId, title, category, estimatedCost, estimatedRoiMonths, newDailyRateGoal, aiDiagnosis, items } = req.body;
+    // só na propriedade do próprio usuário
+    if (propertyId) {
+      const owned = await prisma.property.findFirst({ where: { id: propertyId, userId: req.userId } });
+      if (!owned) return res.status(404).json({ error: 'Propriedade não encontrada.' });
+    }
 
     const plan = await prisma.renovationPlan.create({
       data: {
         propertyId: propertyId || null,
+        userId: req.userId,
         title,
         category,
         estimatedCost: Number(estimatedCost),
@@ -407,9 +432,10 @@ function mediaUrl(req: Request, id: string) {
   return `${proto}://${req.get('host')}/api/media/${id}`;
 }
 
-async function loadMediaRefs(media: any): Promise<MediaRef[]> {
+/** Mídias do produto: só as que pertencem ao mesmo usuário. */
+async function loadMediaRefs(media: any, userId: string): Promise<MediaRef[]> {
   const list = Array.isArray(media) ? media : [];
-  const assets = await prisma.mediaAsset.findMany({ where: { id: { in: list.map((m: any) => m.mediaId) } } });
+  const assets = await prisma.mediaAsset.findMany({ where: { id: { in: list.map((m: any) => String(m.mediaId)) }, userId } });
   return list
     .map((m: any) => {
       const a = assets.find((x) => x.id === m.mediaId);
@@ -418,19 +444,34 @@ async function loadMediaRefs(media: any): Promise<MediaRef[]> {
     .filter(Boolean) as MediaRef[];
 }
 
+/** Produto do usuário logado; null se não existe ou é de outra pessoa. */
+async function ownProduct(req: AuthRequest) {
+  const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+  return product && product.userId === req.userId ? product : null;
+}
+
+/** Aceita as mídias só se forem do próprio usuário. */
+async function ownMediaList(media: any, userId: string) {
+  const list = Array.isArray(media) ? media : [];
+  const ids = list.map((m: any) => String(m?.mediaId));
+  const count = await prisma.mediaAsset.count({ where: { id: { in: ids }, userId } });
+  return count === new Set(ids).size ? list : null;
+}
+
 // Upload de foto ou vídeo (corpo binário, Content-Type image/* ou video/*)
 app.post(
   '/api/media',
+  authMiddleware,
   express.raw({ type: ['image/*', 'video/*'], limit: `${MAX_UPLOAD_MB}mb` }),
-  async (req: Request, res: Response) => {
+  async (req: AuthRequest, res: Response) => {
     try {
       const mimeType = (req.headers['content-type'] || '').split(';')[0].trim();
       if (!Buffer.isBuffer(req.body) || req.body.length === 0 || !/^(image|video)\//.test(mimeType)) {
         return res.status(400).json({ error: 'Envie uma foto ou vídeo.' });
       }
-      const { fileName } = formatterService.saveFile(req.body, mimeType);
+      const { fileName } = await formatterService.saveFile(req.body, mimeType);
       const asset = await prisma.mediaAsset.create({
-        data: { kind: mimeType.startsWith('video/') ? 'video' : 'photo', mimeType, fileName, size: req.body.length },
+        data: { userId: req.userId, kind: mimeType.startsWith('video/') ? 'video' : 'photo', mimeType, fileName, size: req.body.length },
       });
       res.status(201).json({ id: asset.id, kind: asset.kind, mimeType, size: asset.size, url: mediaUrl(req, asset.id) });
     } catch (error: any) {
@@ -440,25 +481,32 @@ app.post(
   },
 );
 
-app.get('/api/media/:id', async (req: Request, res: Response) => {
+// Só o dono vê o arquivo (de outra pessoa responde 404, como se não existisse)
+app.get('/api/media/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const asset = await prisma.mediaAsset.findUnique({ where: { id: req.params.id } });
-    if (!asset) return res.status(404).end();
+    if (!asset || asset.userId !== req.userId) return res.status(404).end();
+    // vem do Cloudflare R2 (ou do disco, para mídias antigas)
+    const file = await storage.stream(asset.fileName);
+    if (!file) return res.status(404).end();
     res.setHeader('Content-Type', asset.mimeType);
     res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-    res.sendFile(path.join(UPLOAD_DIR, path.basename(asset.fileName)), (err) => {
-      if (err && !res.headersSent) res.status(404).end();
-    });
-  } catch {
-    res.status(404).end();
+    if (file.size !== undefined) res.setHeader('Content-Length', String(file.size));
+    file.body.on('error', () => res.destroy());
+    file.body.pipe(res);
+  } catch (error: any) {
+    console.error('Erro ao abrir mídia:', error?.message);
+    if (!res.headersSent) res.status(404).end();
   }
 });
 
 // Cria um produto em formatação com as respostas do passo "Seu negócio"
-app.post('/api/products', async (req: Request, res: Response) => {
+app.post('/api/products', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
+    const media = await ownMediaList(req.body?.media ?? [], req.userId!);
+    if (!media) return res.status(400).json({ error: 'Envie fotos e vídeos da sua propriedade.' });
     const product = await prisma.tourismProduct.create({
-      data: { profile: req.body?.profile ?? {}, media: req.body?.media ?? [], userId: optionalUserId(req) },
+      data: { profile: req.body?.profile ?? {}, media, userId: req.userId },
     });
     res.status(201).json(product);
   } catch (error: any) {
@@ -467,9 +515,9 @@ app.post('/api/products', async (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/products/:id', async (req: Request, res: Response) => {
+app.get('/api/products/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+    const product = await ownProduct(req);
     if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
     res.json(product);
   } catch {
@@ -477,9 +525,15 @@ app.get('/api/products/:id', async (req: Request, res: Response) => {
   }
 });
 
-app.patch('/api/products/:id', async (req: Request, res: Response) => {
+app.patch('/api/products/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { profile, media, title } = req.body || {};
+    if (!(await ownProduct(req))) return res.status(404).json({ error: 'Produto não encontrado.' });
+    const { profile, title } = req.body || {};
+    let media = req.body?.media;
+    if (media !== undefined) {
+      media = await ownMediaList(media, req.userId!);
+      if (!media) return res.status(400).json({ error: 'Envie fotos e vídeos da sua propriedade.' });
+    }
     const product = await prisma.tourismProduct.update({
       where: { id: req.params.id },
       data: { ...(profile !== undefined && { profile }), ...(media !== undefined && { media }), ...(title !== undefined && { title }) },
@@ -491,11 +545,11 @@ app.patch('/api/products/:id', async (req: Request, res: Response) => {
 });
 
 // Passos 1-3: análise das fotos e vídeos e ideias de produto
-app.post('/api/products/:id/analyze', async (req: Request, res: Response) => {
+app.post('/api/products/:id/analyze', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
+    const product = await ownProduct(req);
     if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
-    const media = await loadMediaRefs(product.media);
+    const media = await loadMediaRefs(product.media, req.userId!);
     if (media.length === 0) return res.status(400).json({ error: 'Envie ao menos uma foto ou vídeo da propriedade.' });
 
     const analysis = await formatterService.analyzeProperty(product.profile, media);
@@ -529,23 +583,26 @@ app.post('/api/diagnosis', async (req: Request, res: Response) => {
 });
 
 // Passo 4: como ficaria + infraestrutura a investir
-app.post('/api/products/:id/visualize', async (req: Request, res: Response) => {
+app.post('/api/products/:id/visualize', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const product = await prisma.tourismProduct.findUnique({ where: { id: req.params.id } });
-    if (!product?.analysis) return res.status(400).json({ error: 'Analise a propriedade primeiro.' });
+    const product = await ownProduct(req);
+    if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+    if (!product.analysis) return res.status(400).json({ error: 'Analise a propriedade primeiro.' });
     const analysis = product.analysis as any;
     const concept = (analysis.concepts || []).find((c: any) => c.id === req.body?.conceptId);
     if (!concept) return res.status(400).json({ error: 'Escolha uma das ideias de produto.' });
 
-    const media = await loadMediaRefs(product.media);
-    const vis = await formatterService.visualize(analysis, concept, media);
+    const media = await loadMediaRefs(product.media, req.userId!);
+    // itens escolhidos na trilha: a IA só propõe e desenha essas melhorias
+    const list = (v: any) => (Array.isArray(v) ? v.map(String).map((s: string) => s.slice(0, 80)).slice(0, 12) : []);
+    const vis = await formatterService.visualize(analysis, concept, media, { has: list(req.body?.has), wants: list(req.body?.wants) });
 
     // Salva as imagens geradas como mídia do produto
     for (const s of vis.spaces) {
       if (s.after) {
-        const { fileName } = formatterService.saveFile(s.after.data, s.after.mimeType);
+        const { fileName } = await formatterService.saveFile(s.after.data, s.after.mimeType);
         const asset = await prisma.mediaAsset.create({
-          data: { kind: 'generated', mimeType: s.after.mimeType, fileName, size: s.after.data.length },
+          data: { userId: req.userId, kind: 'generated', mimeType: s.after.mimeType, fileName, size: s.after.data.length },
         });
         (s as any).afterMediaId = asset.id;
       } else {

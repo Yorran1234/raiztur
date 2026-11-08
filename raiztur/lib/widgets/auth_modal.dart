@@ -26,8 +26,8 @@ class _AuthModalState extends State<AuthModal> {
   String? _errorMessage;
 
   // Controllers
-  final _emailPhoneCtrl = TextEditingController(text: 'contato@pousadarecantoverde.com.br');
-  final _passwordCtrl = TextEditingController(text: 'raiztur123');
+  final _emailPhoneCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _propertyCtrl = TextEditingController();
 

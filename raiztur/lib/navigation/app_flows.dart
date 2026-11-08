@@ -5,7 +5,6 @@ import '../screens/credit_marketplace_screen.dart';
 import '../screens/credit_request_page.dart';
 import '../screens/profile_page.dart';
 import '../screens/credit_tracking_page.dart';
-import '../screens/fama_plan_screen.dart';
 import '../screens/journey_screen.dart';
 import '../screens/property_management_screen.dart';
 import '../widgets/flow_ui.dart';
@@ -52,14 +51,6 @@ class AppFlows {
         overlay: true,
         root: () => FlowEntry(id: 'perfil', title: 'Meu perfil', builder: (_) => const ProfilePage()),
       );
-
-  /// Abre "Meu plano" (hoje x com o plano) dentro de Minha pousada
-  static void openPlano() {
-    openPousada();
-    if (_c.currentEntry?.id != 'plano') {
-      _c.push(FlowEntry(id: 'plano', title: 'Meu plano', builder: (_) => const FamaPlanScreen()));
-    }
-  }
 
   /// Abre o acompanhamento dos pedidos dentro de Crédito
   static void openTracking() {

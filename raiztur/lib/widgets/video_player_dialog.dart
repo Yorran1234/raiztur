@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/journey.dart';
 import '../models/tutorial_video.dart';
 
 class VideoPlayerDialog extends StatefulWidget {
@@ -7,6 +8,8 @@ class VideoPlayerDialog extends StatefulWidget {
   const VideoPlayerDialog({super.key, required this.video});
 
   static void show(BuildContext context, TutorialVideo video) {
+    // assistir a uma aula conclui a etapa "Aprender" da trilha
+    JourneyStore.complete('aprender');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

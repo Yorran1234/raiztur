@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
-import '../models/demo_persona.dart';
 import '../models/journey.dart';
 import '../models/property_profile.dart';
 import '../navigation/app_flows.dart';
@@ -148,6 +147,7 @@ class _GreetingBanner extends StatelessWidget {
     final fullName =
         (ApiService.currentUser?['name'] as String?) ?? p.producerName;
     final firstName = fullName.split(' ').first;
+    final next = _nextStep();
     final hour = DateTime.now().hour;
     final (greeting, greetIcon) = hour < 12
         ? ('Bom dia', Icons.wb_sunny_rounded)
@@ -157,9 +157,9 @@ class _GreetingBanner extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Abrir meu plano',
+      label: next.title,
       child: GestureDetector(
-        onTap: AppFlows.openPlano,
+        onTap: next.onTap,
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
@@ -183,12 +183,9 @@ class _GreetingBanner extends StatelessWidget {
               children: [
                 // foto da propriedade (ou degradê verde, se não carregar)
                 Positioned.fill(
-                  child: Image.asset(
-                    p.photos.isNotEmpty && p.photos.first.startsWith('assets/')
-                        ? p.photos.first
-                        : DemoPersona.planPhoto,
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => const DecoratedBox(
+                  child: _photo(
+                    p.photos.isEmpty ? null : p.photos.first,
+                    fallback: const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [Color(0xFF2E8B57), HubColors.greenEnd],
@@ -254,7 +251,7 @@ class _GreetingBanner extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '${p.name} • ${p.municipality}',
+                              [p.name, p.municipality].where((s) => s.isNotEmpty).join(' • '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -268,7 +265,7 @@ class _GreetingBanner extends StatelessWidget {
                       ),
                       // espaço para a foto aparecer
                       const SizedBox(height: 36),
-                      // atalho para o plano, com a foto do produtor
+                      // próximo passo do produtor
                       Container(
                         padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
                         decoration: BoxDecoration(
@@ -281,38 +278,35 @@ class _GreetingBanner extends StatelessWidget {
                         child: Row(
                           children: [
                             Container(
+                              width: 40,
+                              height: 40,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: HubColors.gold,
-                                  width: 2,
-                                ),
+                                color: HubColors.gold,
+                                border: Border.all(color: Colors.white, width: 2),
                               ),
-                              child: const CircleAvatar(
-                                radius: 20,
-                                backgroundImage: AssetImage(DemoPersona.photo),
-                              ),
+                              child: Icon(next.icon, color: HubColors.greenEnd, size: 22),
                             ),
                             const SizedBox(width: 10),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Meu plano: ${DemoPersona.businessPlan}',
+                                    next.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w900,
                                       color: Colors.white,
                                     ),
                                   ),
                                   Text(
-                                    'R\$ 150 mil pré-aprovado • Sicredi',
+                                    next.subtitle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.white70,
@@ -340,6 +334,41 @@ class _GreetingBanner extends StatelessWidget {
   }
 }
 
+
+/// Próximo passo sugerido no banner, conforme o que o produtor já fez.
+({IconData icon, String title, String subtitle, VoidCallback onTap}) _nextStep() {
+  if (JourneyStore.diagnosis.value == null) {
+    return (
+      icon: Icons.search_rounded,
+      title: 'Comece pelo diagnóstico',
+      subtitle: 'Descubra o potencial turístico da propriedade',
+      onTap: AppFlows.openCrescer,
+    );
+  }
+  if (ProposalNotifier.proposals.value.isEmpty) {
+    return (
+      icon: Icons.account_balance_outlined,
+      title: 'Simule um crédito',
+      subtitle: 'Veja as linhas para investir no turismo',
+      onTap: AppFlows.openCredito,
+    );
+  }
+  return (
+    icon: Icons.timeline_rounded,
+    title: 'Acompanhe seu pedido',
+    subtitle: 'Veja em que etapa está o crédito',
+    onTap: AppFlows.openTracking,
+  );
+}
+
+/// Foto da propriedade (link ou arquivo do app); sem foto, o [fallback].
+Widget _photo(String? src, {required Widget fallback}) {
+  if (src == null || src.isEmpty) return fallback;
+  Widget err(BuildContext c, Object e, StackTrace? s) => fallback;
+  return src.startsWith('http')
+      ? Image.network(src, fit: BoxFit.cover, errorBuilder: err)
+      : Image.asset(src, fit: BoxFit.cover, errorBuilder: err);
+}
 /// "Continuar de onde parei" para uma funcionalidade em andamento.
 class _ContinueCard extends StatelessWidget {
   final FlowSession session;

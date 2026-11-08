@@ -51,7 +51,16 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
       GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-3.1-flash-image}
+      # OpenAI (API do ChatGPT): melhorias e imagens do "depois" (só a partir de fotos)
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
       UPLOAD_DIR: /app/uploads
+      # Cloudflare R2: com as chaves, as mídias vão para o bucket (sem elas, ficam no volume)
+      R2_ENDPOINT: ${R2_ENDPOINT:-https://0326936ce1e6ed98ffc5f667dc2528be.r2.cloudflarestorage.com}
+      R2_BUCKET: ${R2_BUCKET:-raiztur}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-80}
       RUN_SEED: ${RUN_SEED:-true}
       PORT: 3000

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/credit_offer.dart';
+import '../models/journey.dart';
 import '../models/property_profile.dart';
 import '../models/tutorial_video.dart';
 
@@ -50,19 +51,8 @@ class RegisteredAccount {
 
 /// Banco de dados local da aplicação (mantém registros em memória e garante funcionamento contínuo)
 class LocalAccountDatabase {
-  static final List<RegisteredAccount> _accounts = [
-    RegisteredAccount(
-      id: 'usr_valdecir_01',
-      name: 'Valdecir Júnior',
-      email: 'contato@pousadarecantoverde.com.br',
-      password: 'raiztur123',
-      phone: '(64) 99876-5432',
-      cpfCnpj: '123.456.789-00',
-      propertyName: 'Pesque Pague Fama',
-      city: 'Perto da Cachoeira Fama - GO',
-      createdAt: DateTime(2026, 1, 1),
-    ),
-  ];
+  // Contas criadas neste aparelho (sem contas de exemplo)
+  static final List<RegisteredAccount> _accounts = [];
 
   static List<RegisteredAccount> get accounts => List.unmodifiable(_accounts);
 
@@ -114,7 +104,7 @@ class LocalAccountDatabase {
       propertyName: (propertyName != null && propertyName.trim().isNotEmpty)
           ? propertyName.trim()
           : 'Pousada ${name.trim().split(" ").first}',
-      city: (city != null && city.trim().isNotEmpty) ? city.trim() : 'Rio Verde - GO',
+      city: (city != null && city.trim().isNotEmpty) ? city.trim() : '',
       createdAt: DateTime.now(),
     );
 
@@ -250,6 +240,7 @@ class ApiService {
       if (response.statusCode == 200) {
         userToken = data['token'];
         currentUser = data['user'];
+        _syncFromUser(currentUser);
         return {'success': true, 'data': data};
       }
     } catch (_) {}
@@ -272,7 +263,7 @@ class ApiService {
     return {'success': false, 'error': 'E-mail ou senha incorretos.'};
   }
 
-  /// Atualiza a lista de propriedades ativas para refletir a nova propriedade cadastrada
+  /// Coloca os dados da conta na propriedade do produtor
   static void _syncProperty({
     required String name,
     required String? propertyName,
@@ -280,45 +271,28 @@ class ApiService {
     required String? phone,
     required String? cpf,
   }) {
-    if (propertyName != null && propertyName.trim().isNotEmpty) {
-      final prop = PropertyProfile(
-        id: 'prop_${DateTime.now().millisecondsSinceEpoch}',
-        name: propertyName.trim(),
-        producerName: name.trim(),
-        producerCpf: cpf ?? '123.456.789-00',
-        producerPhone: phone ?? '(64) 99876-5432',
-        municipality: (city != null && city.trim().isNotEmpty) ? city.trim() : 'Rio Verde - GO',
-        region: 'Sudoeste Goiano • Circuito RaizTur',
-        areaHectares: 24.0,
-        currentRooms: 4,
-        currentDailyRate: 200.0,
-        projectedDailyRate: 420.0,
-        occupancyRate: 60.0,
-        ruralActivities: [
-          'Hospedagem Rural',
-          'Turismo Rural Sustentável',
-          'Gastronomia do Cerrado',
-        ],
-        infrastructure: [
-          'Quartos Confortáveis',
-          'Varanda Rústica',
-          'Área Verde Preservada',
-          'Energia e Água de Mina',
-        ],
-        tourismVocationalFocus: 'Turismo Rural & Charme Autêntico',
-        photos: [
-          'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80',
-        ],
-      );
-      initialMockProperties.insert(0, prop);
-      PropertySelection.index.value = 0;
-    }
+    PropertySelection.applyUser(name: name, phone: phone, cpf: cpf, propertyName: propertyName, city: city);
+  }
+
+  /// Dados da conta vindos da API (usuário + primeira propriedade)
+  static void _syncFromUser(Map<String, dynamic>? user) {
+    if (user == null) return;
+    final props = user['properties'];
+    final first = props is List && props.isNotEmpty && props.first is Map ? props.first as Map : null;
+    _syncProperty(
+      name: (user['name'] as String?) ?? '',
+      propertyName: first?['name'] as String?,
+      city: first?['city'] as String?,
+      phone: user['phone'] as String?,
+      cpf: user['cpfCnpj'] as String?,
+    );
   }
 
   /// Encerra a sessão
   static void logout() {
     userToken = null;
     currentUser = null;
+    PropertySelection.reset();
   }
 
   // -------------------------------------------------------------
@@ -461,6 +435,11 @@ class ApiService {
         if (userToken != null) 'Authorization': 'Bearer $userToken',
       };
 
+  /// Login da sessão, para a API saber de quem é o pedido (cada um só vê o seu)
+  static Map<String, String> get authHeaders => {
+        if (userToken != null) 'Authorization': 'Bearer $userToken',
+      };
+
   /// Endereço de uma foto, vídeo ou imagem gerada guardada na API
   static String mediaUrl(String id) => '$baseUrl/api/media/$id';
 
@@ -469,7 +448,7 @@ class ApiService {
     final response = await http
         .post(
           Uri.parse('$baseUrl/api/media'),
-          headers: {'Content-Type': mimeType},
+          headers: {'Content-Type': mimeType, ...authHeaders},
           body: bytes,
         )
         .timeout(const Duration(minutes: 3));
@@ -508,7 +487,12 @@ class ApiService {
         .post(
           Uri.parse('$baseUrl/api/products/$productId/visualize'),
           headers: _jsonHeaders,
-          body: jsonEncode({'conceptId': conceptId}),
+          // itens escolhidos na trilha: a IA só propõe e desenha essas melhorias
+          body: jsonEncode({
+            'conceptId': conceptId,
+            'has': JourneyStore.titles(JourneyStore.has.value, hasOptions),
+            'wants': JourneyStore.titles(JourneyStore.wants.value, wantOptions),
+          }),
         )
         .timeout(const Duration(minutes: 4));
     if (response.statusCode == 200) return jsonDecode(response.body);

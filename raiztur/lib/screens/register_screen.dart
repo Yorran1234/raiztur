@@ -20,7 +20,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneCtrl = TextEditingController();
   final _cpfCnpjCtrl = TextEditingController();
   final _propertyNameCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController(text: 'Rio Verde - GO');
+  final _cityCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../models/demo_persona.dart';
 import '../models/property_profile.dart';
 import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/flow_ui.dart';
-import 'fama_plan_screen.dart';
 
 /// Aba Pousada: o que você quer fazer? → quartos, adicionar quarto,
 /// números da pousada, atividades ou trocar de propriedade.
@@ -19,7 +17,7 @@ class PropertyManagementScreen extends StatefulWidget {
 enum _View { home, rooms, addType, addName, addPrice, addAvailable, addReview, addDone, numbers, activities, switchProperty }
 
 class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
-  late final List<PropertyProfile> _properties = List.from(initialMockProperties);
+  List<PropertyProfile> get _properties => initialMockProperties;
   int get _selected => PropertySelection.index.value;
   set _selected(int v) => PropertySelection.index.value = v;
   _View _view = _View.home;
@@ -36,30 +34,8 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
 
   PropertyProfile get p => _properties[_selected];
 
-  List<Map<String, dynamic>> get _rooms => _roomsByProperty.putIfAbsent(p.id, () => [
-        // Chalés previstos no plano do EcoPark Fama (projeção, ainda não construídos)
-        {
-          'title': 'Chalé do Lago',
-          'price': 280.0,
-          'status': 'Previsto no plano',
-          'isAvailable': false,
-          'image': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
-        },
-        {
-          'title': 'Chalé da Cachoeira',
-          'price': 280.0,
-          'status': 'Previsto no plano',
-          'isAvailable': false,
-          'image': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
-        },
-        {
-          'title': 'Chalé Família',
-          'price': 320.0,
-          'status': 'Previsto no plano',
-          'isAvailable': false,
-          'image': 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=600&q=80',
-        },
-      ]);
+  // começa sem quartos: o produtor cadastra os dele
+  List<Map<String, dynamic>> get _rooms => _roomsByProperty.putIfAbsent(p.id, () => []);
 
   void _go(_View v, {bool forward = true}) => setState(() {
         _forward = forward;
@@ -209,16 +185,18 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
           ],
         );
       case _View.addPrice:
-        final today = (p.currentDailyRate / 10).round() * 10.0;
-        final projected = (p.projectedDailyRate / 10).round() * 10.0;
-        final middle = ((p.currentDailyRate + p.projectedDailyRate) / 20).round() * 10.0;
+        // sem diária cadastrada: sugestões comuns no turismo rural
+        final hasRates = p.currentDailyRate > 0 && p.projectedDailyRate > 0;
+        final today = hasRates ? (p.currentDailyRate / 10).round() * 10.0 : 150.0;
+        final projected = hasRates ? (p.projectedDailyRate / 10).round() * 10.0 : 350.0;
+        final middle = hasRates ? ((p.currentDailyRate + p.projectedDailyRate) / 20).round() * 10.0 : 250.0;
         final prices = <double>{today, middle, projected}.toList();
         return FlowStepView(
           activity: 'NOVO QUARTO',
           step: 3,
           totalSteps: 5,
           title: 'Quanto vai cobrar por noite?',
-          subtitle: 'Valores com base nas diárias da sua pousada.',
+          subtitle: hasRates ? 'Valores com base nas diárias da sua pousada.' : 'Sugestões de diária para o turismo rural.',
           answers: _newAnswers,
           onBack: _back,
           children: [
@@ -226,7 +204,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               ChoiceCard(
                 icon: Icons.sell_outlined,
                 title: '${formatReais(v)} por noite',
-                description: v == today ? 'Igual à sua diária de hoje' : (v == projected ? 'Diária projetada com melhorias' : 'Meio-termo'),
+                description: !hasRates ? (v == today ? 'Simples' : (v == projected ? 'Com mais conforto' : 'Intermediário')) : (v == today ? 'Igual à sua diária de hoje' : (v == projected ? 'Diária projetada com melhorias' : 'Meio-termo')),
                 state: _newPrice == v ? ChoiceState.selected : ChoiceState.normal,
                 onTap: () {
                   setState(() => _newPrice = v);
@@ -308,17 +286,10 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               const Text('O que você quer fazer?', style: FlowText.subtitle),
               const SizedBox(height: 12),
               ChoiceCard(
-                icon: Icons.auto_awesome_rounded,
-                title: 'Meu plano: hoje × projeção',
-                description: 'Fotos, vídeos e o caminho até o ${DemoPersona.businessPlan}',
-                badge: 'R\$ 150 mil pré-aprovado',
-                onTap: () => FamaPlanScreen.open(context),
-              ),
-              ChoiceCard(
                 icon: Icons.bed_outlined,
                 title: 'Ver meus quartos',
-                description: 'Preço e se está recebendo hóspedes',
-                badge: '$open de ${_rooms.length} abertos',
+                description: _rooms.isEmpty ? 'Nenhum quarto cadastrado ainda' : 'Preço e se está recebendo hóspedes',
+                badge: _rooms.isEmpty ? null : '$open de ${_rooms.length} abertos',
                 onTap: () => _go(_View.rooms),
               ),
               ChoiceCard(icon: Icons.add_home_outlined, title: 'Adicionar um quarto', description: 'Quarto, chalé, suíte ou camping', onTap: _startAddRoom),
@@ -341,11 +312,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
             child: SizedBox(
               height: 130,
               width: double.infinity,
-              child: Image.network(
-                'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=80',
-                fit: BoxFit.cover,
-                errorBuilder: (c, e, s) => Container(color: RaizTurTheme.mintLight, child: const Icon(Icons.cottage_outlined, size: 48, color: RaizTurTheme.forestGreen)),
-              ),
+              child: _photoOrPlaceholder(),
             ),
           ),
           Padding(
@@ -354,30 +321,28 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.name, style: FlowText.cardTitle),
-                const SizedBox(height: 2),
-                Text('${p.municipality} • ${p.region}', style: FlowText.cardText),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: const ['Propriedade verificada', 'CAF', 'CAR', 'Cadastur']
-                      .map((t) => Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: RaizTurTheme.mintLight, borderRadius: BorderRadius.circular(10)),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.verified_outlined, size: 17, color: RaizTurTheme.forestGreen),
-                              const SizedBox(width: 4),
-                              Flexible(child: Text(t, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: RaizTurTheme.forestGreen))),
-                            ]),
-                          ))
-                      .toList(),
-                ),
+                if (_place(p).isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(_place(p), style: FlowText.cardText),
+                ],
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  static String _place(PropertyProfile x) => [x.municipality, x.region].where((s) => s.isNotEmpty).join(' • ');
+
+  Widget _photoOrPlaceholder() {
+    Widget placeholder(BuildContext c, Object e, StackTrace? s) =>
+        Container(color: RaizTurTheme.mintLight, child: const Icon(Icons.cottage_outlined, size: 48, color: RaizTurTheme.forestGreen));
+    if (p.photos.isEmpty) return placeholder(context, '', null);
+    final src = p.photos.first;
+    return src.startsWith('http')
+        ? Image.network(src, fit: BoxFit.cover, errorBuilder: placeholder)
+        : Image.asset(src, fit: BoxFit.cover, errorBuilder: placeholder);
   }
 
   Widget _buildRooms() {
@@ -461,31 +426,44 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   }
 
   Widget _buildNumbers() {
-    final revenue = p.projectedDailyRate * 30 * (p.occupancyRate / 100);
+    // Números a partir dos quartos que o produtor cadastrou
+    final open = _rooms.where((r) => r['isAvailable'] == true).toList();
+    final prices = _rooms.map((r) => (r['price'] as num).toDouble()).toList();
+    final avg = prices.isEmpty ? 0.0 : prices.reduce((a, b) => a + b) / prices.length;
+    final openSum = open.fold<double>(0, (s, r) => s + (r['price'] as num).toDouble());
+    // metade dos dias ocupados: referência simples até haver reservas reais
+    final halfMonth = openSum * 30 * 0.5;
     return FlowStepView(
       activity: 'MINHA POUSADA',
       title: 'Como está a pousada',
-      subtitle: 'Estimativas com base nos dados da propriedade.',
+      subtitle: 'Calculado com os quartos que você cadastrou.',
       onBack: _back,
-      children: [
-        PlainCard(
-          child: Column(
-            children: [
-              InfoRow(icon: Icons.payments_outlined, label: 'Ganho estimado por mês', value: formatReais(revenue)),
-              _hint('+${formatReais(p.projectedDailyRate - p.currentDailyRate)} por diária com as melhorias'),
-              const Divider(height: 20),
-              InfoRow(icon: Icons.bar_chart_rounded, label: 'Ocupação estimada', value: '${p.occupancyRate.toStringAsFixed(0)}% dos dias'),
-              _hint('+65% de turistas na região'),
-              const Divider(height: 20),
-              InfoRow(icon: Icons.bed_outlined, label: 'Acomodações ativas', value: '${p.currentRooms} quartos'),
-              _hint('${p.areaHectares} hectares cadastrados'),
-              const Divider(height: 20),
-              InfoRow(icon: Icons.star_border_rounded, label: 'Diária média projetada', value: formatReais(p.projectedDailyRate)),
-              _hint('Hoje: ${formatReais(p.currentDailyRate)}'),
+      children: _rooms.isEmpty
+          ? [
+              StatusView(
+                inline: true,
+                icon: Icons.bar_chart_rounded,
+                color: RaizTurTheme.textMuted,
+                title: 'Ainda não há números',
+                message: 'Cadastre seus quartos e a diária de cada um para ver os ganhos estimados.',
+                actions: [PrimaryButton(label: 'Adicionar um quarto', icon: Icons.add_rounded, onPressed: _startAddRoom)],
+              ),
+            ]
+          : [
+              PlainCard(
+                child: Column(
+                  children: [
+                    InfoRow(icon: Icons.bed_outlined, label: 'Quartos cadastrados', value: '${_rooms.length}'),
+                    _hint('${open.length} recebendo hóspedes'),
+                    const Divider(height: 20),
+                    InfoRow(icon: Icons.star_border_rounded, label: 'Diária média', value: formatReais(avg)),
+                    const Divider(height: 20),
+                    InfoRow(icon: Icons.payments_outlined, label: 'Ganho por mês com metade dos dias ocupados', value: formatReais(halfMonth)),
+                    _hint(open.isEmpty ? 'Abra um quarto para começar a receber' : 'Só os quartos abertos entram na conta'),
+                  ],
+                ),
+              ),
             ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -531,7 +509,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
         return ChoiceCard(
           icon: Icons.cottage_outlined,
           title: x.name,
-          description: '${x.municipality} • ${x.areaHectares} ha',
+          description: _place(x).isEmpty ? 'Sem endereço cadastrado' : _place(x),
           state: i == _selected ? ChoiceState.selected : ChoiceState.normal,
           onTap: () {
             setState(() => _selected = i);

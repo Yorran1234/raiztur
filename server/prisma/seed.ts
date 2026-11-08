@@ -1,47 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Iniciando o Seed do RaizTur...');
 
-  // Hash da senha padrão: 'raiztur123'
-  const passwordHash = await bcrypt.hash('raiztur123', 10);
+  // Sem usuário de exemplo: cada produtor cria a própria conta no app.
 
-  // 1. Criar usuário e pousada padrão
-  const defaultUser = await prisma.user.upsert({
-    where: { email: 'contato@pousadarecantoverde.com.br' },
-    update: {
-      passwordHash,
-    },
-    create: {
-      name: 'Carlos & Silvia Andrade',
-      email: 'contato@pousadarecantoverde.com.br',
-      passwordHash,
-      cpfCnpj: '12.345.678/0001-90',
-      phone: '(35) 99876-5432',
-      role: 'PRODUCER',
-      properties: {
-        create: {
-          name: 'Pousada Recanto Verde',
-          circuitName: 'Circuito Ecoturismo • Rede RaizTur',
-          city: 'Gonçalves',
-          state: 'MG',
-          currentDailyRate: 220.0,
-          projectedRate: 480.0,
-          occupancyRate: 64.0,
-          monthlyRevenue: 18500.0,
-          totalRooms: 6,
-          description: 'Pousada ecológica com chalés rústicos em meio à mata nativa da Serra da Mantiqueira.',
-        },
-      },
-    },
-  });
-
-  console.log(`Usuário e Propriedade cadastrados: ${defaultUser.name}`);
-
-  // 2. Ofertas de Crédito
+  // Ofertas de Crédito
   const creditOffers = [
     {
       id: 'sicredi_eco',

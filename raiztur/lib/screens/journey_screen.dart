@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/credit_application.dart';
 import '../models/journey.dart';
 import '../models/regulation.dart';
 import '../services/api_service.dart';
@@ -286,10 +287,11 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   Widget _buildMap() {
     return AnimatedBuilder(
-      animation: Listenable.merge([JourneyStore.diagnosis, JourneyStore.visited, RegulationStore.statuses, RegulationStore.activities]),
+      animation: Listenable.merge([JourneyStore.diagnosis, JourneyStore.completed, ProposalNotifier.proposals, RegulationStore.statuses, RegulationStore.activities]),
       builder: (context, _) {
         final d = JourneyStore.diagnosis.value;
-        final visited = JourneyStore.visited.value;
+        final completed = JourneyStore.completed.value;
+        final sentCredit = ProposalNotifier.proposals.value.isNotEmpty;
         final regItems = RegulationStore.applicable;
         final regOk = RegulationStore.okCount;
         final regStarted = RegulationStore.statuses.value.isNotEmpty;
@@ -307,7 +309,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
             title: 'Produto turístico',
             description: 'Mostre a propriedade em fotos e a IA monta passeios e experiências.',
             icon: Icons.auto_awesome_rounded,
-            done: visited.contains('produto'),
+            done: completed.contains('produto'),
             action: 'Abrir Produto IA',
             onTap: () {
               JourneyStore.visit('produto');
@@ -316,20 +318,20 @@ class _JourneyScreenState extends State<JourneyScreen> {
           ),
           _JourneyStep(
             title: 'Investimento e crédito',
-            description: 'Simule as parcelas e confira os documentos para pedir o crédito.',
+            description: sentCredit ? 'Pedido enviado. Acompanhe em que etapa está.' : 'Simule as parcelas e confira os documentos para pedir o crédito.',
             icon: Icons.account_balance_wallet_outlined,
-            done: visited.contains('credito'),
-            action: 'Abrir Crédito',
+            done: sentCredit,
+            action: sentCredit ? 'Acompanhar pedido' : 'Abrir Crédito',
             onTap: () {
               JourneyStore.visit('credito');
-              AppFlows.openCredito();
+              sentCredit ? AppFlows.openTracking() : AppFlows.openCredito();
             },
           ),
           _JourneyStep(
             title: 'Aprender',
             description: 'Aulas curtas sobre reforma, divulgação, comida e dinheiro.',
             icon: Icons.play_circle_outline_rounded,
-            done: visited.contains('aprender'),
+            done: completed.contains('aprender'),
             action: 'Abrir EduTur',
             onTap: () {
               JourneyStore.visit('aprender');
@@ -381,10 +383,47 @@ class _JourneyStep {
 /// Mapa da jornada em forma de trilha: paradas em ziguezague ligadas por
 /// um caminho em curva. O trecho já percorrido fica verde e cheio; o que
 /// falta, tracejado.
-class _TrailMap extends StatelessWidget {
+class _TrailMap extends StatefulWidget {
   final List<_JourneyStep> steps;
   final int next;
   const _TrailMap({required this.steps, required this.next});
+
+  @override
+  State<_TrailMap> createState() => _TrailMapState();
+}
+
+class _TrailMapState extends State<_TrailMap> {
+  /// Card da etapa atual: a tela rola até ele ao abrir e quando a trilha avança
+  final _nextKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollToNext(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrailMap old) {
+    super.didUpdateWidget(old);
+    if (old.next != widget.next) _scrollToNext(animate: true);
+  }
+
+  void _scrollToNext({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _nextKey.currentContext;
+      // só rola a partir da 2ª etapa: na 1ª, o topo da trilha já mostra tudo
+      if (ctx == null || widget.next <= 0) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.25,
+        duration: animate ? const Duration(milliseconds: 600) : Duration.zero,
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  List<_JourneyStep> get steps => widget.steps;
+  int get next => widget.next;
 
   static const _palette = [
     (HubColors.green, HubColors.greenEnd),
@@ -416,6 +455,7 @@ class _TrailMap extends StatelessWidget {
                 children: [
                   if (isNext) const _HerePin(),
                   HubCard(
+                    key: isNext ? _nextKey : null,
                     dense: true,
                     minHeight: 120,
                     icon: s.icon,

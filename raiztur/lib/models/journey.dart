@@ -58,6 +58,14 @@ class JourneyStore {
 
   static void visit(String step) => visited.value = {...visited.value, step};
 
+  /// Etapas concluídas de verdade (ex.: 'produto' quando a IA monta o
+  /// produto, 'aprender' quando assiste a uma aula). A trilha avança por aqui.
+  static final ValueNotifier<Set<String>> completed = ValueNotifier({});
+
+  static void complete(String step) {
+    if (!completed.value.contains(step)) completed.value = {...completed.value, step};
+  }
+
   static List<String> titles(Set<String> ids, List<JourneyOption> options) =>
       options.where((o) => ids.contains(o.id)).map((o) => o.title).toList();
 
