@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Raiztur | Links</title>
+  <meta name="description" content="Acesse o aplicativo Raiztur ou conheça a página da Raiztur: turismo rural com inteligência artificial para o produtor do Cerrado.">
+  <meta name="theme-color" content="#062a17">
+  <link rel="canonical" href="https://raiztur.com/link/">
+  <link rel="icon" type="image/jpeg" href="/img/logo.jpg">
+  <link rel="apple-touch-icon" href="/img/logo.jpg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Raiztur">
+  <meta property="og:description" content="Aplicativo e página da Raiztur: turismo rural com inteligência artificial.">
+  <meta property="og:image" content="https://raiztur.com/img/logo.jpg">
+  <meta property="og:url" content="https://raiztur.com/link/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,600..900,0..100;1,9..144,600..900,0..100&family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Mesmos tokens, fundos, tipografia e botões da landing page -->
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    /* ---------- Página de links (QR code) ---------- */
+
+    body { background: var(--green-950); }
+
+    .links-page {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      padding: max(36px, env(safe-area-inset-top)) var(--gutter) max(48px, env(safe-area-inset-bottom));
+    }
+
+    .links-wrap {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Logo grande, com o contorno lima das mídias da landing */
+    .links-logo {
+      width: 112px;
+      height: 112px;
+      border-radius: 30px;
+      overflow: hidden;
+      box-shadow: 0 0 0 3px var(--lime), var(--shadow-card);
+      transform: rotate(-3deg);
+    }
+    /* a imagem tem margem branca: amplia para mostrar só o ícone */
+    .links-logo img { width: 119%; max-width: none; height: auto; margin: -9.5% 0 0 -9.5%; }
+
+    .links-brand { margin-top: 18px; }
+
+    .links-page .eyebrow { margin: 28px 0 12px; }
+    .links-page .eyebrow::before {
+      content: ""; width: 34px; height: 3px; border-radius: 3px;
+      background: linear-gradient(270deg, var(--lime), rgba(184,230,46,0));
+    }
+    .links-page .eyebrow::after { width: 34px; }
+
+    .links-page .display { font-size: clamp(34px, 9vw, 46px); }
+
+    /* Cartões de link: ícone + título + descrição + seta */
+    .link-list {
+      list-style: none;
+      margin: 32px 0 0;
+      padding: 0;
+      width: 100%;
+      display: grid;
+      gap: 16px;
+    }
+
+    .link-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      min-height: 84px;
+      padding: 14px 18px 14px 14px;
+      border-radius: var(--radius-md);
+      text-align: left;
+      text-decoration: none;
+      transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .link-card:hover { transform: translateY(-2px); }
+    .link-card:active { transform: translateY(1px) scale(.99); }
+
+    .link-card__icon {
+      width: 52px; height: 52px; flex: none;
+      display: grid; place-items: center;
+      border-radius: 16px;
+    }
+    .link-card__icon svg { width: 26px; height: 26px; }
+
+    .link-card__text { flex: 1; min-width: 0; }
+    .link-card__text strong {
+      display: block;
+      font-family: var(--font-label); font-weight: 800; font-size: 17.5px; line-height: 1.2;
+    }
+    .link-card__text small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; }
+
+    .link-card__arrow { width: 22px; height: 22px; flex: none; }
+
+    /* Principal: dourado, como o .btn--gold */
+    .link-card--gold {
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--gold-400), var(--gold-500) 45%, var(--gold-600));
+      box-shadow: var(--shadow-gold), inset 0 1px 0 rgba(255,255,255,.5);
+    }
+    .link-card--gold:hover { box-shadow: 0 24px 44px -14px rgba(229,154,12,.75), inset 0 1px 0 rgba(255,255,255,.5); }
+    .link-card--gold .link-card__icon {
+      background: linear-gradient(135deg, var(--green-500), var(--green-800));
+      color: var(--gold-400);
+      box-shadow: 0 8px 18px -8px rgba(11,61,34,.8);
+    }
+    .link-card--gold small { color: rgba(14,42,26,.78); }
+
+    /* Secundário: vidro com contorno, como o .btn--ghost */
+    .link-card--ghost {
+      color: var(--cream);
+      background: rgba(255,255,255,.07);
+      box-shadow: inset 0 0 0 1.5px rgba(251,245,230,.4);
+    }
+    .link-card--ghost:hover { background: rgba(255,255,255,.13); }
+    .link-card--ghost .link-card__icon {
+      background: rgba(255,255,255,.1);
+      color: var(--gold-400);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+    }
+    .link-card--ghost small { color: var(--muted); }
+
+    .links-foot { margin: 28px 0 0; font-size: 13.5px; color: rgba(255,255,255,.55); }
+
+    /* entrada em sequência (a landing usa .reveal com JS; aqui é só CSS) */
+    .in { animation: in .7s cubic-bezier(.2,.7,.2,1) both; }
+    .in-1 { animation-delay: .08s; }
+    .in-2 { animation-delay: .16s; }
+    .in-3 { animation-delay: .24s; }
+    .in-4 { animation-delay: .32s; }
+    .in-5 { animation-delay: .4s; }
+    @keyframes in { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+    .links-logo.in { animation-name: in-logo; }
+    @keyframes in-logo { from { opacity: 0; transform: rotate(-3deg) scale(.85); } to { opacity: 1; transform: rotate(-3deg); } }
+
+    .links-page .swoosh--br { bottom: -170px; right: -230px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .in { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ícones (os mesmos da landing) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    </defs>
+  </svg>
+
+  <main class="links-page dark topo">
+    <span class="swoosh swoosh--br" aria-hidden="true"></span>
+
+    <div class="links-wrap">
+      <div class="links-logo in"><img src="/img/logo.jpg" alt="" width="512" height="512"></div>
+      <span class="brand links-brand in in-1" aria-hidden="true"><span class="brand__name">raiz<b>tur</b>.ai</span></span>
+
+      <p class="eyebrow in in-1">Turismo rural com IA</p>
+      <h1 class="display in in-2">Por onde você quer <em>começar?</em></h1>
+
+      <ul class="link-list">
+        <li class="in in-3">
+          <a class="link-card link-card--gold" href="https://app.raiztur.com">
+            <span class="link-card__icon" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>
+            <span class="link-card__text">
+              <strong>Aplicativo Raiztur</strong>
+              <small>Diagnóstico, produto turístico e crédito</small>
+            </span>
+            <svg class="link-card__arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+        </li>
+        <li class="in in-4">
+          <a class="link-card link-card--ghost" href="https://raiztur.com/">
+            <span class="link-card__icon" aria-hidden="true"><svg><use href="#i-spark"/></svg></span>
+            <span class="link-card__text">
+              <strong>Página Raiztur</strong>
+              <small>Conheça a Raiztur e o caso EcoPark Fama</small>
+            </span>
+            <svg class="link-card__arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+        </li>
+      </ul>
+
+      <p class="links-foot in in-5">raiztur.com</p>
+    </div>
+  </main>
+</body>
+</html>
