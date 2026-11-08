@@ -323,10 +323,18 @@ Itens "essencial" são o mínimo para começar a vender com segurança e qualida
       let after: { data: Buffer; mimeType: string } | null = null;
       // só foto vira imagem do depois (vídeo não gera melhoria)
       if (photo && p.imagePrompt) {
+        // a imagem mostra exatamente as melhorias do plano deste espaço
+        const planItems = (p.items || [])
+          .map((i: any) => String(i?.name || '').trim())
+          .filter(Boolean)
+          .slice(0, 8);
+        const fromPlan = planItems.length
+          ? `\nShow these improvements from the investment plan, built into this exact place: ${planItems.join('; ')}.`
+          : '';
         const chosen = wants.length
           ? `\nOnly add improvements related to what the owner chose: ${wants.join(', ')}. Do not add any other structure.`
           : '';
-        const prompt = `${p.imagePrompt}${chosen}\nPhotorealistic edit of this exact photo for a rural tourism experience in the Brazilian Cerrado. Keep the same camera angle, buildings, terrain and vegetation. Do not add text or logos.`;
+        const prompt = `Edit the uploaded photo of "${s.name}" to show how it will look after the improvements.\n${p.imagePrompt}${fromPlan}${chosen}\nPhotorealistic edit of this exact photo for a rural tourism experience in the Brazilian Cerrado. Keep the same camera angle, buildings, terrain and vegetation. Do not add text or logos.`;
         const buffer = await this.readFile(photo.fileName);
         after = openaiService.enabled
           ? await openaiService.editPhoto(buffer, photo.mimeType, prompt)

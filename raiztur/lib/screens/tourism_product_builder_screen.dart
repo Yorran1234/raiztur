@@ -651,7 +651,12 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
         else ...[
           const Text('Escolha uma ideia para ver como fica', style: FlowText.cardTitle),
           const SizedBox(height: 10),
-          ...concepts.map((c) => _ConceptCard(concept: (c as Map).cast<String, dynamic>(), spaces: spaces, onChoose: () => _visualize(c['id'].toString()))),
+          ...concepts.map((c) => _ConceptCard(
+                concept: (c as Map).cast<String, dynamic>(),
+                spaces: spaces,
+                photoIds: _media.where((m) => !m.isVideo && m.mediaId != null).map((m) => m.mediaId!).toSet(),
+                onChoose: () => _visualize(c['id'].toString()),
+              )),
         ],
         const SizedBox(height: 8),
         _MaturityCard(maturity: maturity),
@@ -902,8 +907,11 @@ class _MaturityCard extends StatelessWidget {
 class _ConceptCard extends StatelessWidget {
   final Map<String, dynamic> concept;
   final List spaces;
+
+  /// Fotos enviadas (vídeos não entram: o depois é feito só a partir de fotos)
+  final Set<String> photoIds;
   final VoidCallback onChoose;
-  const _ConceptCard({required this.concept, required this.spaces, required this.onChoose});
+  const _ConceptCard({required this.concept, required this.spaces, required this.photoIds, required this.onChoose});
 
   @override
   Widget build(BuildContext context) {
@@ -912,6 +920,12 @@ class _ConceptCard extends StatelessWidget {
         .where((s) => ((concept['spaceIds'] as List?) ?? []).contains((s as Map)['id']))
         .map((s) => (s as Map)['name'].toString())
         .toList();
+    // primeira foto dos lugares desta ideia: o "antes"
+    final conceptSpaces = spaces.where((s) => ((concept['spaceIds'] as List?) ?? []).contains((s as Map)['id']));
+    final beforeId = conceptSpaces
+        .expand((s) => (((s as Map)['mediaIds'] as List?) ?? []).map((e) => e.toString()))
+        .where(photoIds.contains)
+        .firstOrNull;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -931,6 +945,14 @@ class _ConceptCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // antes (sua foto) × depois (a IA cria ao escolher esta ideia)
+          if (beforeId != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: _BeforeAfter(beforeId: beforeId, afterId: null, pendingText: 'A IA cria como fica ao escolher esta ideia'),
+            ),
+            const SizedBox(height: 12),
+          ],
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -1015,26 +1037,17 @@ class _InvestmentCard extends StatelessWidget {
   }
 }
 
-class _SpaceResultCard extends StatefulWidget {
+class _SpaceResultCard extends StatelessWidget {
   final Map<String, dynamic> space;
   const _SpaceResultCard({required this.space});
 
   @override
-  State<_SpaceResultCard> createState() => _SpaceResultCardState();
-}
-
-class _SpaceResultCardState extends State<_SpaceResultCard> {
-  bool _showAfter = true;
-
-  @override
   Widget build(BuildContext context) {
-    final s = widget.space;
+    final s = space;
     final afterId = s['afterMediaId'] as String?;
     final beforeId = s['beforeMediaId'] as String?;
     final beforeIsPhoto = s['beforeKind'] == 'photo';
     final items = ((s['items'] as List?) ?? []).cast<Map>();
-    final showingAfter = _showAfter && afterId != null;
-    final imageId = showingAfter ? afterId : (beforeIsPhoto ? beforeId : null);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1054,70 +1067,19 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (imageId != null)
-                  Image.network(
-                    ApiService.mediaUrl(imageId),
-                    headers: ApiService.authHeaders,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (c, child, p) => p == null ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
-                    errorBuilder: (c, e, st) => const Center(child: Icon(Icons.broken_image_outlined, color: RaizTurTheme.textMuted)),
-                  )
-                else
-                  Container(
-                    color: RaizTurTheme.cardDark,
-                    child: const Center(child: Icon(Icons.videocam_rounded, color: Colors.white54, size: 40)),
-                  ),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                    child: Text(s['name']?.toString() ?? '', style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w800)),
-                  ),
-                ),
-                if (afterId != null)
-                  Positioned(
-                    bottom: 10,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [_toggle('Antes', !_showAfter, () => setState(() => _showAfter = false)), _toggle('Depois', _showAfter, () => setState(() => _showAfter = true))],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          // antes (foto real) × depois (imagem criada pela IA), lado a lado
+          _BeforeAfter(
+            title: s['name']?.toString(),
+            beforeId: beforeIsPhoto ? beforeId : null,
+            afterId: afterId,
+            pendingIsInfo: true,
+            pendingText: beforeIsPhoto ? 'A imagem não ficou pronta desta vez' : 'A IA cria o depois só a partir de fotos',
           ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (afterId == null) ...[
-                  Row(children: [
-                    const Icon(Icons.info_outline_rounded, size: 18, color: RaizTurTheme.textMuted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        beforeIsPhoto ? 'A imagem do depois não ficou pronta desta vez.' : 'Este lugar só tem vídeo: a imagem do depois é feita só a partir de fotos.',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: RaizTurTheme.textMuted),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 12),
-                ],
                 const Text('COMO FICA', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.forestGreen)),
                 const SizedBox(height: 4),
                 Text(s['afterDescription']?.toString() ?? '', style: const TextStyle(fontSize: 15.5, height: 1.4, color: RaizTurTheme.textDark)),
@@ -1137,17 +1099,6 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _toggle(String label, bool active, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-        decoration: BoxDecoration(color: active ? RaizTurTheme.forestGreen : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-        child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: active ? Colors.white : RaizTurTheme.textDark)),
       ),
     );
   }
@@ -1182,6 +1133,116 @@ class _SpaceResultCardState extends State<_SpaceResultCard> {
               ),
               const SizedBox(width: 8),
               Expanded(child: Text(i['why']?.toString() ?? '', style: const TextStyle(fontSize: 14.5, height: 1.35, color: RaizTurTheme.textMuted))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Antes × depois lado a lado, em molduras inclinadas com contorno lima
+/// (como nas peças da Raiztur). O "depois" é a imagem criada pela IA a
+/// partir da foto real; sem ela ainda, mostra o que vai acontecer.
+class _BeforeAfter extends StatelessWidget {
+  final String? beforeId;
+  final String? afterId;
+  final String? title;
+
+  /// Texto do quadro do depois enquanto a IA ainda não criou a imagem
+  final String pendingText;
+  final bool pendingIsInfo;
+
+  const _BeforeAfter({required this.beforeId, required this.afterId, this.title, required this.pendingText, this.pendingIsInfo = false});
+
+  static const _lime = Color(0xFFC6EC2C);
+
+  Widget _photo(String id) => Image.network(
+        ApiService.mediaUrl(id),
+        headers: ApiService.authHeaders,
+        fit: BoxFit.cover,
+        loadingBuilder: (c, child, p) => p == null ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white70)),
+        errorBuilder: (c, e, st) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54)),
+      );
+
+  Widget _frame({required String label, required bool ai, required double angle, required Widget child}) {
+    return Transform.rotate(
+      angle: angle,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _lime, width: 3),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6))],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child,
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(color: ai ? _lime : Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(8)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (ai) ...[const Icon(Icons.auto_awesome_rounded, size: 11, color: Color(0xFF0B3D22)), const SizedBox(width: 3)],
+                      Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.4, color: ai ? const Color(0xFF0B3D22) : Colors.white)),
+                    ]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final before = beforeId == null
+        ? Container(color: const Color(0xFF1A3B2A), child: const Center(child: Icon(Icons.videocam_rounded, color: Colors.white54, size: 30)))
+        : _photo(beforeId!);
+    final after = afterId != null
+        ? _photo(afterId!)
+        : Container(
+            color: const Color(0xFF1A3B2A),
+            padding: const EdgeInsets.all(8),
+            // encolhe o texto em telas estreitas em vez de estourar o quadro
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(pendingIsInfo ? Icons.info_outline_rounded : Icons.auto_awesome_rounded, color: _lime, size: 24),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: 130,
+                  child: Text(pendingText, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ]),
+            ),
+          );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xFF0E4A2A), Color(0xFF062A17)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null) ...[
+            Text(title!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              Expanded(child: _frame(label: 'ANTES', ai: false, angle: -0.035, child: before)),
+              const SizedBox(width: 12),
+              Expanded(child: _frame(label: 'DEPOIS · IA', ai: true, angle: 0.035, child: after)),
             ],
           ),
         ],
