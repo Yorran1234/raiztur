@@ -311,9 +311,16 @@ Responda neste JSON:
 costMin e costMax são o custo TOTAL do item (já multiplicado pela quantidade), incluindo instalação simples.
 Itens "essencial" são o mínimo para começar a vender com segurança e qualidade; "depois" melhora a experiência e pode vir com o tempo.`;
 
-    const plan = openaiService.enabled
-      ? await openaiService.json(METHOD_GUIDE, planPrompt)
-      : await this.generateJson([{ text: planPrompt }]);
+    // Plano: OpenAI (API do ChatGPT) e, se ela falhar, o Gemini
+    let plan: any = null;
+    if (openaiService.enabled) {
+      try {
+        plan = await openaiService.json(METHOD_GUIDE, planPrompt);
+      } catch (e: any) {
+        console.warn(`[Formatter] OpenAI não montou o plano (${e?.message}); usando o Gemini.`);
+      }
+    }
+    if (!plan) plan = await this.generateJson([{ text: planPrompt }]);
 
     const mediaById = new Map(media.map((m) => [m.mediaId, m]));
     const result = await Promise.all(spaces.map(async (s: any) => {
@@ -328,17 +335,16 @@ Itens "essencial" são o mínimo para começar a vender com segurança e qualida
           .map((i: any) => String(i?.name || '').trim())
           .filter(Boolean)
           .slice(0, 8);
-        const fromPlan = planItems.length
-          ? `\nShow these improvements from the investment plan, built into this exact place: ${planItems.join('; ')}.`
-          : '';
-        const chosen = wants.length
-          ? `\nOnly add improvements related to what the owner chose: ${wants.join(', ')}. Do not add any other structure.`
-          : '';
-        const prompt = `Edit the uploaded photo of "${s.name}" to show how it will look after the improvements.\n${p.imagePrompt}${fromPlan}${chosen}\nPhotorealistic edit of this exact photo for a rural tourism experience in the Brazilian Cerrado. Keep the same camera angle, buildings, terrain and vegetation. Do not add text or logos.`;
-        const buffer = await this.readFile(photo.fileName);
-        after = openaiService.enabled
-          ? await openaiService.editPhoto(buffer, photo.mimeType, prompt)
-          : await this.generateAfterImage(buffer, photo.mimeType, prompt);
+        const prompt = afterImagePrompt(s.name, p.imagePrompt, planItems, wants);
+        try {
+          const buffer = await this.readFile(photo.fileName);
+          if (openaiService.enabled) after = await openaiService.editPhoto(buffer, photo.mimeType, prompt);
+          // OpenAI sem chave ou com falha: tenta o Gemini
+          if (!after) after = await this.generateAfterImage(buffer, photo.mimeType, prompt);
+        } catch (e: any) {
+          // sem a imagem, o plano do espaço aparece mesmo assim
+          console.warn(`[Formatter] Imagem do depois de "${s.name}" falhou: ${e?.message}`);
+        }
       }
 
       const items: InfraItem[] = (p.items || []).map((i: any) => ({
@@ -382,3 +388,33 @@ Itens "essencial" são o mínimo para começar a vender com segurança e qualida
 }
 
 export const formatterService = new FormatterService();
+
+/**
+ * Pedido da imagem do "depois": edita a foto real mantendo toda a estrutura
+ * original e acrescenta só as melhorias do plano, de forma realista.
+ */
+export function afterImagePrompt(spaceName: string, imagePrompt: string, planItems: string[], wants: string[]): string {
+  const lines = [
+    `Edit this exact photo of "${spaceName}" to show how the same place will look after the improvements.`,
+    '',
+    'KEEP EVERYTHING THAT ALREADY EXISTS, EXACTLY AS IT IS:',
+    '- the same camera position, angle, framing, lens and perspective;',
+    '- every existing building, roof, shed, fence, road, path, lake, pool, bridge and structure, in the same place, size and shape;',
+    '- the terrain, soil, trees, vegetation, water, sky and time of day;',
+    '- do not remove, move, replace or restyle anything that is already there.',
+    '',
+    'ADD ONLY THESE IMPROVEMENTS, built into this place:',
+    ...(planItems.length ? planItems.map((i) => `- ${i}`) : [`- ${imagePrompt}`]),
+  ];
+  if (planItems.length && imagePrompt) lines.push('', `Details: ${imagePrompt}`);
+  if (wants.length) lines.push('', `Everything added must relate to what the owner chose: ${wants.join(', ')}. Add nothing else.`);
+  lines.push(
+    '',
+    'REALISM:',
+    '- photorealistic, like a real photo taken after a simple and affordable renovation in the rural Brazilian Cerrado;',
+    '- real local materials (treated eucalyptus wood, thatch, stone, clay tiles), correct scale, same lighting direction, natural shadows and reflections;',
+    '- keep the same image quality, colors and white balance as the original photo;',
+    '- no fantasy elements, no people, no text, no logos, no watermarks.',
+  );
+  return lines.join('\n');
+}

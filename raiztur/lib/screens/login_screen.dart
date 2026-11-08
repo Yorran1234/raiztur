@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Stack(
         children: [
           // Fundo: degradê da mata com sol e folhas desenhados
-          const Positioned.fill(child: _LoginBackground()),
+          const Positioned.fill(child: LoginBackground()),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ]),
             ),
           const SizedBox(height: 4),
-          _EnterButton(loading: _loading, onPressed: _loading ? null : _enter),
+          AuthButton(loading: _loading, onPressed: _loading ? null : _enter),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -237,17 +237,19 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Botão "Entrar" em degradê verde com sombra.
-class _EnterButton extends StatelessWidget {
+/// Botão principal das telas de entrada e cadastro: degradê verde com sombra.
+class AuthButton extends StatelessWidget {
+  final String label;
   final bool loading;
+  final String? loadingLabel;
   final VoidCallback? onPressed;
-  const _EnterButton({required this.loading, required this.onPressed});
+  const AuthButton({super.key, this.label = 'Entrar', required this.loading, this.loadingLabel, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Entrar',
+      label: label,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
@@ -263,13 +265,19 @@ class _EnterButton extends StatelessWidget {
               height: 58,
               child: Center(
                 child: loading
-                    ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
-                    : const Row(
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [
+                        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)),
+                        if (loadingLabel != null) ...[
+                          const SizedBox(width: 12),
+                          Text(loadingLabel!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                        ],
+                      ])
+                    : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Entrar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                          Flexible(child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white))),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, color: Colors.white),
                         ],
                       ),
               ),
@@ -282,8 +290,8 @@ class _EnterButton extends StatelessWidget {
 }
 
 /// Fundo da tela de login: degradê verde da mata, sol dourado e folhas.
-class _LoginBackground extends StatelessWidget {
-  const _LoginBackground();
+class LoginBackground extends StatelessWidget {
+  const LoginBackground({super.key});
 
   @override
   Widget build(BuildContext context) {

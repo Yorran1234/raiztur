@@ -623,14 +623,18 @@ app.post('/api/products/:id/visualize', authMiddleware, async (req: AuthRequest,
 
     // Salva as imagens geradas como mídia do produto
     for (const s of vis.spaces) {
+      (s as any).afterMediaId = null;
       if (s.after) {
-        const { fileName } = await formatterService.saveFile(s.after.data, s.after.mimeType);
-        const asset = await prisma.mediaAsset.create({
-          data: { userId: req.userId, kind: 'generated', mimeType: s.after.mimeType, fileName, size: s.after.data.length },
-        });
-        (s as any).afterMediaId = asset.id;
-      } else {
-        (s as any).afterMediaId = null;
+        try {
+          const { fileName } = await formatterService.saveFile(s.after.data, s.after.mimeType);
+          const asset = await prisma.mediaAsset.create({
+            data: { userId: req.userId, kind: 'generated', mimeType: s.after.mimeType, fileName, size: s.after.data.length },
+          });
+          (s as any).afterMediaId = asset.id;
+        } catch (e: any) {
+          // se não salvar a imagem, o plano do espaço aparece mesmo assim
+          console.error(`Erro ao salvar a imagem do depois (${s.name}):`, e?.message);
+        }
       }
       delete (s as any).after;
     }

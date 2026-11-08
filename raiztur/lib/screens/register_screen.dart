@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme/raiztur_theme.dart';
-import '../widgets/flow_ui.dart';
+import '../widgets/flow_ui.dart' show HubColors;
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -32,6 +32,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    for (final c in _tracked) {
+      c.removeListener(_refresh);
+    }
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
@@ -179,354 +182,409 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+
+  @override
+  void initState() {
+    super.initState();
+    // o progresso no topo acompanha o que já foi preenchido
+    for (final c in _tracked) {
+      c.addListener(_refresh);
+    }
+  }
+
+  List<TextEditingController> get _tracked => [_nameCtrl, _emailCtrl, _propertyNameCtrl, _cityCtrl, _passwordCtrl, _confirmPasswordCtrl];
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _personalDone => _nameCtrl.text.trim().contains(' ') && _emailCtrl.text.contains('@') && _emailCtrl.text.contains('.');
+  bool get _propertyDone => _propertyNameCtrl.text.trim().isNotEmpty && _cityCtrl.text.trim().isNotEmpty;
+  bool get _accessDone => _passwordCtrl.text.length >= 6 && _confirmPasswordCtrl.text == _passwordCtrl.text;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: RaizTurTheme.darkForest),
-          onPressed: () => Navigator.pop(context),
-          tooltip: 'Voltar ao Login',
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RaizTurTheme.buildLogo(size: 28, radius: 8),
-            const SizedBox(width: 8),
-            const Text(
-              'raiztur',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: RaizTurTheme.forestGreen,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
-        ),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Badge de Categoria
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF5EE),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'NOVO PRODUTOR RURAL',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: RaizTurTheme.forestGreen,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Título Principal
-                    const Text(
-                      'Criar sua conta',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        color: RaizTurTheme.darkForest,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Cadastre sua propriedade e tenha acesso a crédito facilitado, projetos com IA e capacitação turística.',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF6B7E74), height: 1.35),
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Mensagem de Erro
-                    if (_errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFDE8E8),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFF8B4B4)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.error_outline_rounded, color: Color(0xFF9B1C1C), size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(fontSize: 13, color: Color(0xFF9B1C1C), fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    // SEÇÃO 1: Dados do Produtor
-                    _buildSectionHeader('Seus Dados Pessoais', Icons.person_rounded),
-                    const SizedBox(height: 12),
-
-                    _buildTextField(
-                      controller: _nameCtrl,
-                      label: 'Nome completo *',
-                      hint: 'Ex: Carlos Andrade',
-                      icon: Icons.person_outline_rounded,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Informe seu nome completo';
-                        if (!v.trim().contains(' ')) return 'Informe nome e sobrenome';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    _buildTextField(
-                      controller: _emailCtrl,
-                      label: 'E-mail *',
-                      hint: 'Ex: carlos@pousada.com.br',
-                      icon: Icons.email_outlined,
-                      keyboard: TextInputType.emailAddress,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Informe seu e-mail';
-                        if (!v.contains('@') || !v.contains('.')) return 'Informe um e-mail válido';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildTextField(
-                            controller: _phoneCtrl,
-                            label: 'WhatsApp / Celular',
-                            hint: '(64) 99876-5432',
-                            icon: Icons.phone_outlined,
-                            keyboard: TextInputType.phone,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildTextField(
-                            controller: _cpfCnpjCtrl,
-                            label: 'CPF ou CNPJ',
-                            hint: '000.000.000-00',
-                            icon: Icons.badge_outlined,
-                            keyboard: TextInputType.number,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // SEÇÃO 2: Dados da Pousada / Propriedade
-                    _buildSectionHeader('Sua Propriedade Rural', Icons.cottage_rounded),
-                    const SizedBox(height: 12),
-
-                    _buildTextField(
-                      controller: _propertyNameCtrl,
-                      label: 'Nome da Pousada ou Sítio *',
-                      hint: 'Ex: Pousada Recanto Verde',
-                      icon: Icons.cottage_outlined,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Informe o nome da propriedade';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    _buildTextField(
-                      controller: _cityCtrl,
-                      label: 'Município e Estado *',
-                      hint: 'Ex: Rio Verde - GO',
-                      icon: Icons.location_on_outlined,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Informe o município e estado';
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // SEÇÃO 3: Senha de Acesso
-                    _buildSectionHeader('Segurança de Acesso', Icons.lock_rounded),
-                    const SizedBox(height: 12),
-
-                    _buildTextField(
-                      controller: _passwordCtrl,
-                      label: 'Senha de acesso *',
-                      hint: 'Mínimo de 6 dígitos',
-                      icon: Icons.lock_outline_rounded,
-                      obscure: _hidePassword,
-                      suffix: IconButton(
-                        icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: RaizTurTheme.textMuted),
-                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.length < 6) return 'A senha deve ter no mínimo 6 caracteres';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    _buildTextField(
-                      controller: _confirmPasswordCtrl,
-                      label: 'Confirmar senha *',
-                      hint: 'Repita sua senha',
-                      icon: Icons.lock_reset_rounded,
-                      obscure: _hideConfirmPassword,
-                      suffix: IconButton(
-                        icon: Icon(_hideConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: RaizTurTheme.textMuted),
-                        onPressed: () => setState(() => _hideConfirmPassword = !_hideConfirmPassword),
-                      ),
-                      validator: (v) {
-                        if (v != _passwordCtrl.text) return 'As senhas não conferem';
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    // Checkbox LGPD / Termos
-                    InkWell(
-                      onTap: () => setState(() => _acceptedTerms = !_acceptedTerms),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Checkbox(
-                              value: _acceptedTerms,
-                              onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
-                              activeColor: RaizTurTheme.forestGreen,
-                            ),
-                            const Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(top: 8),
-                                child: Text(
-                                  'Declaro que os dados fornecidos são verídicos e concordo com os Termos de Uso e Política de Privacidade (LGPD) do RaizTur.',
-                                  style: TextStyle(fontSize: 12.5, color: Color(0xFF55665C), height: 1.3),
+      backgroundColor: HubColors.greenEnd,
+      body: Stack(
+        children: [
+          // mesmo fundo da tela de entrada
+          const Positioned.fill(child: LoginBackground()),
+          SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Badge de Categoria
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(color: HubColors.gold, borderRadius: BorderRadius.circular(20)),
+                                child: const Text(
+                                  'NOVO PRODUTOR RURAL',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: RaizTurTheme.darkForest, letterSpacing: 0.8),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                              const SizedBox(height: 10),
+                              // Título Principal
+                              const Text(
+                                'Criar sua conta',
+                                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.5),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Cadastre sua propriedade e tenha acesso a crédito facilitado, projetos com IA e capacitação turística.',
+                                style: TextStyle(fontSize: 14.5, color: Colors.white.withValues(alpha: 0.88), height: 1.4, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 18),
+                              _buildProgress(),
+                              const SizedBox(height: 18),
 
-                    const SizedBox(height: 24),
+                              // Mensagem de Erro
+                              if (_errorMessage != null)
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(14)),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.error_outline_rounded, color: Color(0xFFB3261E), size: 20),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(_errorMessage!, style: const TextStyle(fontSize: 14, color: Color(0xFFB3261E), fontWeight: FontWeight.w700)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
 
-                    // Botão Cadastrar
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _submitRegister,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: RaizTurTheme.forestGreen,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          elevation: 0,
-                          disabledBackgroundColor: RaizTurTheme.forestGreen.withValues(alpha: 0.6),
-                        ),
-                        child: _isLoading
-                            ? const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              // SEÇÃO 1: Dados do Produtor
+                              _sectionCard(
+                                number: 1,
+                                title: 'Seus Dados Pessoais',
+                                icon: Icons.person_rounded,
+                                done: _personalDone,
                                 children: [
-                                  SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                                  _buildTextField(
+                                    controller: _nameCtrl,
+                                    label: 'Nome completo *',
+                                    hint: 'Ex: Carlos Andrade',
+                                    icon: Icons.person_outline_rounded,
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty) return 'Informe seu nome completo';
+                                      if (!v.trim().contains(' ')) return 'Informe nome e sobrenome';
+                                      return null;
+                                    },
                                   ),
-                                  SizedBox(width: 12),
-                                  Text(
-                                    'Salvando no banco de dados...',
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                  const SizedBox(height: 14),
+                                  _buildTextField(
+                                    controller: _emailCtrl,
+                                    label: 'E-mail *',
+                                    hint: 'Ex: carlos@pousada.com.br',
+                                    icon: Icons.email_outlined,
+                                    keyboard: TextInputType.emailAddress,
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty) return 'Informe seu e-mail';
+                                      if (!v.contains('@') || !v.contains('.')) return 'Informe um e-mail válido';
+                                      return null;
+                                    },
                                   ),
-                                ],
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Criar Conta & Começar',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward_rounded, size: 20),
+                                  const SizedBox(height: 14),
+                                  // lado a lado em telas largas; um embaixo do outro no celular
+                                  LayoutBuilder(builder: (context, box) {
+                                    final phone = _buildTextField(
+                                      controller: _phoneCtrl,
+                                      label: 'WhatsApp / Celular',
+                                      hint: '(64) 99876-5432',
+                                      icon: Icons.phone_outlined,
+                                      keyboard: TextInputType.phone,
+                                    );
+                                    final doc = _buildTextField(
+                                      controller: _cpfCnpjCtrl,
+                                      label: 'CPF ou CNPJ',
+                                      hint: '000.000.000-00',
+                                      icon: Icons.badge_outlined,
+                                      keyboard: TextInputType.number,
+                                    );
+                                    if (box.maxWidth < 420) {
+                                      return Column(children: [phone, const SizedBox(height: 14), doc]);
+                                    }
+                                    return Row(children: [Expanded(child: phone), const SizedBox(width: 12), Expanded(child: doc)]);
+                                  }),
                                 ],
                               ),
+
+                              // SEÇÃO 2: Dados da Pousada / Propriedade
+                              _sectionCard(
+                                number: 2,
+                                title: 'Sua Propriedade Rural',
+                                icon: Icons.cottage_rounded,
+                                done: _propertyDone,
+                                children: [
+                                  _buildTextField(
+                                    controller: _propertyNameCtrl,
+                                    label: 'Nome da Pousada ou Sítio *',
+                                    hint: 'Ex: Pousada Recanto Verde',
+                                    icon: Icons.cottage_outlined,
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty) return 'Informe o nome da propriedade';
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildTextField(
+                                    controller: _cityCtrl,
+                                    label: 'Município e Estado *',
+                                    hint: 'Ex: Rio Verde - GO',
+                                    icon: Icons.location_on_outlined,
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty) return 'Informe o município e estado';
+                                      return null;
+                                    },
+                                  ),
+                                ],
+                              ),
+
+                              // SEÇÃO 3: Senha de Acesso
+                              _sectionCard(
+                                number: 3,
+                                title: 'Segurança de Acesso',
+                                icon: Icons.lock_rounded,
+                                done: _accessDone,
+                                children: [
+                                  _buildTextField(
+                                    controller: _passwordCtrl,
+                                    label: 'Senha de acesso *',
+                                    hint: 'Mínimo de 6 dígitos',
+                                    icon: Icons.lock_outline_rounded,
+                                    obscure: _hidePassword,
+                                    suffix: IconButton(
+                                      tooltip: _hidePassword ? 'Mostrar senha' : 'Esconder senha',
+                                      icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: RaizTurTheme.textMuted),
+                                      onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                                    ),
+                                    validator: (v) {
+                                      if (v == null || v.length < 6) return 'A senha deve ter no mínimo 6 caracteres';
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildTextField(
+                                    controller: _confirmPasswordCtrl,
+                                    label: 'Confirmar senha *',
+                                    hint: 'Repita sua senha',
+                                    icon: Icons.lock_reset_rounded,
+                                    obscure: _hideConfirmPassword,
+                                    suffix: IconButton(
+                                      tooltip: _hideConfirmPassword ? 'Mostrar senha' : 'Esconder senha',
+                                      icon: Icon(_hideConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: RaizTurTheme.textMuted),
+                                      onPressed: () => setState(() => _hideConfirmPassword = !_hideConfirmPassword),
+                                    ),
+                                    validator: (v) {
+                                      if (v != _passwordCtrl.text) return 'As senhas não conferem';
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  // Checkbox LGPD / Termos
+                                  Material(
+                                    color: const Color(0xFFF5F8F6),
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
+                                      onTap: () => setState(() => _acceptedTerms = !_acceptedTerms),
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(4, 6, 12, 8),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Checkbox(
+                                              value: _acceptedTerms,
+                                              onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
+                                              activeColor: RaizTurTheme.forestGreen,
+                                            ),
+                                            const Expanded(
+                                              child: Padding(
+                                                padding: EdgeInsets.only(top: 10),
+                                                child: Text(
+                                                  'Declaro que os dados fornecidos são verídicos e concordo com os Termos de Uso e Política de Privacidade (LGPD) do RaizTur.',
+                                                  style: TextStyle(fontSize: 13, color: Color(0xFF55665C), height: 1.35),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 6),
+                              // Botão Cadastrar (mesmo botão da tela de entrada)
+                              AuthButton(
+                                label: 'Criar Conta & Começar',
+                                loading: _isLoading,
+                                loadingLabel: 'Salvando no banco de dados...',
+                                onPressed: _isLoading ? null : _submitRegister,
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Link Já possui conta?
+                              Center(
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    Text('Já possui uma conta?', style: TextStyle(fontSize: 14.5, color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w600)),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      style: TextButton.styleFrom(foregroundColor: HubColors.gold, minimumSize: const Size(48, 44)),
+                                      child: const Text('Fazer login', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-
-                    const SizedBox(height: 20),
-
-                    // Link Já possui conta?
-                    Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'Já possui uma conta?',
-                            style: TextStyle(fontSize: 14, color: Color(0xFF55665C)),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: TextButton.styleFrom(foregroundColor: RaizTurTheme.forestGreen),
-                            child: const Text(
-                              'Fazer login',
-                              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: RaizTurTheme.forestGreen),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: RaizTurTheme.darkForest,
-            letterSpacing: -0.3,
+  /// Topo: voltar (redondo, como no app) e a logo da Raiztur.
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Row(
+        children: [
+          Tooltip(
+            message: 'Voltar ao Login',
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.16),
+              shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.35))),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.pop(context),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back_rounded, color: Colors.white)),
+              ),
+            ),
           ),
-        ),
-      ],
+          const Spacer(),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4))],
+            ),
+            child: RaizTurTheme.buildLogo(size: 40, radius: 12),
+          ),
+          const Spacer(),
+          const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+
+  /// Etapas do cadastro: cada uma fica marcada quando está preenchida.
+  Widget _buildProgress() {
+    Widget step(String label, bool done, bool current) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                height: 6,
+                decoration: BoxDecoration(
+                  color: done ? HubColors.gold : Colors.white.withValues(alpha: current ? 0.55 : 0.25),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(children: [
+                if (done) ...[const Icon(Icons.check_circle_rounded, size: 15, color: HubColors.gold), const SizedBox(width: 4)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white.withValues(alpha: done || current ? 1 : 0.7)),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+        );
+    final current = !_personalDone ? 0 : (!_propertyDone ? 1 : 2);
+    return Row(children: [
+      step('Seus dados', _personalDone, current == 0),
+      const SizedBox(width: 8),
+      step('Propriedade', _propertyDone, current == 1),
+      const SizedBox(width: 8),
+      step('Acesso', _accessDone, current == 2),
+    ]);
+  }
+
+  /// Cartão branco de uma seção, no padrão dos cards do app.
+  Widget _sectionCard({required int number, required String title, required IconData icon, required bool done, required List<Widget> children}) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: done ? HubColors.gold : Colors.transparent, width: 2),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 30, offset: const Offset(0, 14), spreadRadius: -6),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [HubColors.green, HubColors.greenEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                ),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: RaizTurTheme.darkForest, letterSpacing: -0.3)),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: done
+                    ? const Icon(Icons.check_circle_rounded, key: ValueKey('ok'), color: RaizTurTheme.forestGreen, size: 26)
+                    : Text('$number/3', key: const ValueKey('n'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: RaizTurTheme.textMuted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
     );
   }
 
@@ -540,40 +598,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     TextInputType? keyboard,
     String? Function(String?)? validator,
   }) {
+    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
     return TextFormField(
       controller: controller,
       obscureText: obscure,
       keyboardType: keyboard,
       validator: validator,
-      style: const TextStyle(fontSize: 15, color: Color(0xFF133625), fontWeight: FontWeight.w600),
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 16, color: RaizTurTheme.textDark, fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFFA1B0A6), fontWeight: FontWeight.normal),
-        labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7E74), fontWeight: FontWeight.w500),
-        prefixIcon: Icon(icon, color: RaizTurTheme.forestGreen, size: 20),
+        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFFA1B0A6), fontWeight: FontWeight.normal),
+        labelStyle: const TextStyle(fontSize: 15, color: RaizTurTheme.textMuted),
+        prefixIcon: Icon(icon, color: RaizTurTheme.forestGreen),
         suffixIcon: suffix,
         filled: true,
-        fillColor: const Color(0xFFF7FAF8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFDFE8E0), width: 1.2),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFDFE8E0), width: 1.2),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: RaizTurTheme.forestGreen, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE02424), width: 1.2),
-        ),
+        fillColor: const Color(0xFFF5F8F6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        enabledBorder: border(RaizTurTheme.borderLight, 1.2),
+        focusedBorder: border(RaizTurTheme.forestGreen, 2),
+        errorBorder: border(const Color(0xFFE02424), 1.2),
+        focusedErrorBorder: border(const Color(0xFFE02424), 2),
       ),
     );
   }
 }
-

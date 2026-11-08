@@ -67,6 +67,25 @@ export class OpenAIService {
       console.warn(`[OpenAI] Formato ${mimeType} não pode ser editado; pulando a imagem.`);
       return null;
     }
+    try {
+      // alta fidelidade: preserva a estrutura e os detalhes da foto enviada
+      return await this.editOnce(photo, mimeType, prompt, true);
+    } catch (e: any) {
+      if (/input_fidelity/i.test(e?.message || '')) {
+        // conta ou modelo sem esse recurso: tenta de novo sem ele
+        try {
+          return await this.editOnce(photo, mimeType, prompt, false);
+        } catch (e2: any) {
+          console.warn(`[OpenAI] Falha ao gerar a imagem do depois: ${e2.message}`);
+          return null;
+        }
+      }
+      console.warn(`[OpenAI] Falha ao gerar a imagem do depois: ${e.message}`);
+      return null;
+    }
+  }
+
+  private async editOnce(photo: Buffer, mimeType: string, prompt: string, highFidelity: boolean): Promise<{ data: Buffer; mimeType: string } | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 180000);
     try {
@@ -76,7 +95,8 @@ export class OpenAIService {
       form.append('image', new Blob([new Uint8Array(photo)], { type: mimeType }), `espaco.${ext}`);
       form.append('prompt', prompt);
       form.append('size', 'auto');
-      form.append('quality', 'medium');
+      form.append('quality', 'high');
+      if (highFidelity) form.append('input_fidelity', 'high');
       form.append('n', '1');
 
       const res = await fetch(`${API}/images/edits`, {
@@ -89,9 +109,6 @@ export class OpenAIService {
       if (!res.ok) throw new Error(data?.error?.message || `OpenAI imagem retornou ${res.status}`);
       const b64 = data.data?.[0]?.b64_json;
       return b64 ? { data: Buffer.from(b64, 'base64'), mimeType: 'image/png' } : null;
-    } catch (e: any) {
-      console.warn(`[OpenAI] Falha ao gerar a imagem do depois: ${e.message}`);
-      return null;
     } finally {
       clearTimeout(timer);
     }
