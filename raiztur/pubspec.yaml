@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.2
   image_picker: ^1.2.4
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +63,7 @@ flutter:
   assets:
     - assets/
     - assets/banks/
+    - assets/fama/
     - assets/logo_raiztur.jpeg
     - assets/logo raiztur.jpeg
     - assets/reforma_room.jpeg

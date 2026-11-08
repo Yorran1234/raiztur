@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
+import '../models/demo_persona.dart';
 import '../models/journey.dart';
 import '../models/property_profile.dart';
 import '../navigation/app_flows.dart';
@@ -20,7 +21,11 @@ class HomeScreen extends StatelessWidget {
     return DecoratedBox(
       // fundo levemente esverdeado, como luz filtrada pela mata
       decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xFFF7FAF8), Color(0xFFEEF5F0)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+        gradient: LinearGradient(
+          colors: [Color(0xFFF7FAF8), Color(0xFFEEF5F0)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
       ),
       child: SafeArea(
         bottom: false,
@@ -35,7 +40,10 @@ class HomeScreen extends StatelessWidget {
           builder: (context, _) {
             final apps = ProposalNotifier.proposals.value.length;
             // altura dos cards: proporcional à tela (mais altos em telas maiores)
-            final cardH = ((MediaQuery.sizeOf(context).height - 470) / 3).clamp(124.0, 180.0);
+            final cardH = ((MediaQuery.sizeOf(context).height - 470) / 3).clamp(
+              124.0,
+              180.0,
+            );
             final diag = JourneyStore.diagnosis.value;
             var i = 0;
             Widget enter(Widget child) => _Entrance(index: i++, child: child);
@@ -44,43 +52,59 @@ class HomeScreen extends StatelessWidget {
               children: [
                 enter(const _GreetingBanner()),
                 const SizedBox(height: 22),
-                enter(const Text('O que você quer fazer hoje?', style: FlowText.title)),
+                enter(
+                  const Text(
+                    'O que você quer fazer hoje?',
+                    style: FlowText.title,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                enter(HubCard(
-                  icon: Icons.trending_up_rounded,
-                  title: 'Crescer meu negócio',
-                  description: 'Diagnóstico, produto turístico, regras e aulas',
-                  color: HubColors.green,
-                  colorEnd: HubColors.greenEnd,
-                  badge: diag == null ? null : 'Diagnóstico feito',
-                  minHeight: cardH,
-                  animated: true,
-                  animationPhase: 0,
-                  onTap: AppFlows.openCrescer,
-                )),
-                enter(HubCard(
-                  icon: Icons.account_balance_wallet_rounded,
-                  title: 'Crédito',
-                  description: 'Simular, pedir e acompanhar',
-                  color: HubColors.gold,
-                  colorEnd: HubColors.goldEnd,
-                  badge: apps == 0 ? null : (apps == 1 ? '1 pedido enviado' : '$apps pedidos enviados'),
-                  minHeight: cardH,
-                  animated: true,
-                  animationPhase: 0.33,
-                  onTap: AppFlows.openCredito,
-                )),
-                enter(HubCard(
-                  icon: Icons.cottage_rounded,
-                  title: 'Minha pousada',
-                  description: 'Quartos, números e atividades',
-                  color: HubColors.green,
-                  colorEnd: HubColors.greenEnd,
-                  minHeight: cardH,
-                  animated: true,
-                  animationPhase: 0.66,
-                  onTap: AppFlows.openPousada,
-                )),
+                enter(
+                  HubCard(
+                    icon: Icons.trending_up_rounded,
+                    title: 'Crescer meu negócio',
+                    description:
+                        'Diagnóstico, produto turístico, regras e aulas',
+                    color: HubColors.green,
+                    colorEnd: HubColors.greenEnd,
+                    badge: diag == null ? null : 'Diagnóstico feito',
+                    minHeight: cardH,
+                    animated: true,
+                    animationPhase: 0,
+                    onTap: AppFlows.openCrescer,
+                  ),
+                ),
+                enter(
+                  HubCard(
+                    icon: Icons.account_balance_wallet_rounded,
+                    title: 'Crédito',
+                    description: 'Simular, pedir e acompanhar',
+                    color: HubColors.gold,
+                    colorEnd: HubColors.goldEnd,
+                    badge: apps == 0
+                        ? null
+                        : (apps == 1
+                              ? '1 pedido enviado'
+                              : '$apps pedidos enviados'),
+                    minHeight: cardH,
+                    animated: true,
+                    animationPhase: 0.33,
+                    onTap: AppFlows.openCredito,
+                  ),
+                ),
+                enter(
+                  HubCard(
+                    icon: Icons.cottage_rounded,
+                    title: 'Minha pousada',
+                    description: 'Quartos, números e atividades',
+                    color: HubColors.green,
+                    colorEnd: HubColors.greenEnd,
+                    minHeight: cardH,
+                    animated: true,
+                    animationPhase: 0.66,
+                    onTap: AppFlows.openPousada,
+                  ),
+                ),
               ],
             );
           },
@@ -104,7 +128,10 @@ class _Entrance extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 24 * (1 - t)),
+          child: child,
+        ),
       ),
       child: child,
     );
@@ -118,89 +145,195 @@ class _GreetingBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PropertySelection.current;
-    final fullName = (ApiService.currentUser?['name'] as String?) ?? p.producerName;
+    final fullName =
+        (ApiService.currentUser?['name'] as String?) ?? p.producerName;
     final firstName = fullName.split(' ').first;
     final hour = DateTime.now().hour;
     final (greeting, greetIcon) = hour < 12
         ? ('Bom dia', Icons.wb_sunny_rounded)
         : hour < 18
-            ? ('Boa tarde', Icons.wb_twilight_rounded)
-            : ('Boa noite', Icons.nightlight_round);
+        ? ('Boa tarde', Icons.wb_twilight_rounded)
+        : ('Boa noite', Icons.nightlight_round);
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(color: const Color(0xFF0B3D1F).withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, 14), spreadRadius: -8),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          children: [
-            // foto do campo (ou degradê verde, se estiver sem internet)
-            Positioned.fill(
-              child: Image.network(
-                'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80',
-                fit: BoxFit.cover,
-                errorBuilder: (c, e, s) => const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0xFF2E8B57), HubColors.greenEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
+    return Semantics(
+      button: true,
+      label: 'Abrir meu plano',
+      child: GestureDetector(
+        onTap: AppFlows.openPlano,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0B3D1F).withValues(alpha: 0.35),
+                blurRadius: 28,
+                offset: const Offset(0, 14),
+                spreadRadius: -8,
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              children: [
+                // foto da propriedade (ou degradê verde, se não carregar)
+                Positioned.fill(
+                  child: Image.asset(
+                    p.photos.isNotEmpty && p.photos.first.startsWith('assets/')
+                        ? p.photos.first
+                        : DemoPersona.planPhoto,
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF2E8B57), HubColors.greenEnd],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            // escurece a foto para o texto ficar legível
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0x55000000), Color(0x22000000), Color(0xE60B3D1F)],
-                    stops: [0, 0.35, 1],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                // escurece a foto para o texto ficar legível
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0x55000000),
+                          Color(0x22000000),
+                          Color(0xE60B3D1F),
+                        ],
+                        stops: [0, 0.35, 1],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(greetIcon, color: HubColors.gold, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text('$greeting, $firstName!',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              shadows: [Shadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 8)],
-                            )),
+                      Row(
+                        children: [
+                          Icon(greetIcon, color: HubColors.gold, size: 22),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '$greeting, $firstName!',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: Colors.white70,
+                            size: 17,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              '${p.name} • ${p.municipality}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      // espaço para a foto aparecer
+                      const SizedBox(height: 36),
+                      // atalho para o plano, com a foto do produtor
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(40),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: HubColors.gold,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const CircleAvatar(
+                                radius: 20,
+                                backgroundImage: AssetImage(DemoPersona.photo),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Meu plano: ${DemoPersona.businessPlan}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Text(
+                                    'R\$ 150 mil pré-aprovado • Sicredi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: HubColors.gold,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded, color: Colors.white70, size: 17),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text('${p.name} • ${p.municipality}',
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Colors.white)),
-                      ),
-                    ],
-                  ),
-                  // espaço para a foto aparecer
-                  const SizedBox(height: 44),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -215,7 +348,10 @@ class _ContinueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = session.stack.last;
-    final where = [if (session.stack.length > 1) top.title, if (top.status.value != null) top.status.value!].join(' • ');
+    final where = [
+      if (session.stack.length > 1) top.title,
+      if (top.status.value != null) top.status.value!,
+    ].join(' • ');
     return ChoiceCard(
       icon: Icons.play_circle_fill_rounded,
       title: 'Continuar: ${session.title}',
@@ -223,10 +359,25 @@ class _ContinueCard extends StatelessWidget {
       leading: Container(
         width: 48,
         height: 48,
-        decoration: BoxDecoration(color: session.color, borderRadius: BorderRadius.circular(12)),
-        child: Icon(Icons.play_arrow_rounded, color: session.color.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white, size: 30),
+        decoration: BoxDecoration(
+          color: session.color,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          Icons.play_arrow_rounded,
+          color: session.color.computeLuminance() > 0.4
+              ? RaizTurTheme.darkForest
+              : Colors.white,
+          size: 30,
+        ),
       ),
-      onTap: () => FlowController.instance.openSession(id: session.id, title: session.title, icon: session.icon, color: session.color, root: () => session.stack.first),
+      onTap: () => FlowController.instance.openSession(
+        id: session.id,
+        title: session.title,
+        icon: session.icon,
+        color: session.color,
+        root: () => session.stack.first,
+      ),
     );
   }
 }

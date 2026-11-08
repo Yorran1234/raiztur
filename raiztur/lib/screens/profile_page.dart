@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/credit_application.dart';
+import '../models/demo_persona.dart';
 import '../models/property_profile.dart';
 import '../navigation/app_flows.dart';
 import '../navigation/flow_controller.dart';
@@ -166,8 +167,8 @@ class _PropertyHero extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 220),
         child: Stack(
           children: [
-            Positioned.fill(child: Image.network(
-              'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80',
+            Positioned.fill(child: Image.asset(
+              DemoPersona.planPhoto,
               fit: BoxFit.cover,
               errorBuilder: (c, e, s) => Container(color: HubColors.greenEnd),
             )),

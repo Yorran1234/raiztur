@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'models/demo_persona.dart';
 import 'navigation/flow_host.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -14,6 +15,8 @@ void main() {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
+  // Persona de demonstração: app já preenchido com o caso do Valdecir
+  DemoPersona.load();
   runApp(const HackaturApp());
 }
 

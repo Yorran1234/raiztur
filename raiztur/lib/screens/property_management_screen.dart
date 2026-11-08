@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../models/demo_persona.dart';
 import '../models/property_profile.dart';
 import '../navigation/flow_controller.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/flow_ui.dart';
+import 'fama_plan_screen.dart';
 
 /// Aba Pousada: o que você quer fazer? → quartos, adicionar quarto,
 /// números da pousada, atividades ou trocar de propriedade.
@@ -35,26 +37,26 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   PropertyProfile get p => _properties[_selected];
 
   List<Map<String, dynamic>> get _rooms => _roomsByProperty.putIfAbsent(p.id, () => [
-        // Mesmas acomodações exibidas antes, calculadas a partir da propriedade
+        // Chalés previstos no plano do EcoPark Fama (projeção, ainda não construídos)
         {
-          'title': 'Quarto Ipê Amarelo',
-          'price': p.projectedDailyRate,
-          'status': 'Reformado com IA',
-          'isAvailable': true,
-          'image': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
-        },
-        {
-          'title': 'Chalé da Mata',
-          'price': p.currentDailyRate * 1.5,
-          'status': 'Pendente',
+          'title': 'Chalé do Lago',
+          'price': 280.0,
+          'status': 'Previsto no plano',
           'isAvailable': false,
           'image': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80',
         },
         {
-          'title': 'Suíte do Cerrado',
-          'price': p.currentDailyRate,
-          'status': 'Reformado com IA',
-          'isAvailable': true,
+          'title': 'Chalé da Cachoeira',
+          'price': 280.0,
+          'status': 'Previsto no plano',
+          'isAvailable': false,
+          'image': 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80',
+        },
+        {
+          'title': 'Chalé Família',
+          'price': 320.0,
+          'status': 'Previsto no plano',
+          'isAvailable': false,
           'image': 'https://images.unsplash.com/photo-1540518614846-7ede433c4550?auto=format&fit=crop&w=600&q=80',
         },
       ]);
@@ -306,6 +308,13 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               const Text('O que você quer fazer?', style: FlowText.subtitle),
               const SizedBox(height: 12),
               ChoiceCard(
+                icon: Icons.auto_awesome_rounded,
+                title: 'Meu plano: hoje × projeção',
+                description: 'Fotos, vídeos e o caminho até o ${DemoPersona.businessPlan}',
+                badge: 'R\$ 150 mil pré-aprovado',
+                onTap: () => FamaPlanScreen.open(context),
+              ),
+              ChoiceCard(
                 icon: Icons.bed_outlined,
                 title: 'Ver meus quartos',
                 description: 'Preço e se está recebendo hóspedes',
@@ -434,13 +443,17 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
               ],
             ),
           ),
-          SwitchListTile(
-            value: available,
-            onChanged: (v) => setState(() => room['isAvailable'] = v),
-            contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
-            secondary: Icon(available ? Icons.door_front_door_outlined : Icons.lock_outline_rounded, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted),
-            title: Text(available ? 'Recebendo hóspedes' : 'Fechado',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted)),
+          // Material próprio: o efeito do toque aparece por cima do fundo do cartão
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              value: available,
+              onChanged: (v) => setState(() => room['isAvailable'] = v),
+              contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+              secondary: Icon(available ? Icons.door_front_door_outlined : Icons.lock_outline_rounded, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted),
+              title: Text(available ? 'Recebendo hóspedes' : 'Fechado',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted)),
+            ),
           ),
         ],
       ),

@@ -917,7 +917,20 @@ class _HubCardState extends State<HubCard> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.animated) _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
+    if (widget.animated) _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Movimento contínuo só quando o aparelho não pede "reduzir movimento"
+    final a = _anim;
+    if (a == null) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      a.stop();
+    } else if (!a.isAnimating) {
+      a.repeat();
+    }
   }
 
   @override

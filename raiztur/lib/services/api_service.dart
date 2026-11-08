@@ -52,14 +52,14 @@ class RegisteredAccount {
 class LocalAccountDatabase {
   static final List<RegisteredAccount> _accounts = [
     RegisteredAccount(
-      id: 'usr_carlos_01',
-      name: 'Carlos & Silvia Andrade',
+      id: 'usr_valdecir_01',
+      name: 'Valdecir Júnior',
       email: 'contato@pousadarecantoverde.com.br',
       password: 'raiztur123',
       phone: '(64) 99876-5432',
       cpfCnpj: '123.456.789-00',
-      propertyName: 'Pousada Recanto Verde',
-      city: 'Rio Verde - GO',
+      propertyName: 'Pesque Pague Fama',
+      city: 'Perto da Cachoeira Fama - GO',
       createdAt: DateTime(2026, 1, 1),
     ),
   ];

@@ -141,6 +141,10 @@ class _ApplicationCard extends StatelessWidget {
             const SizedBox(height: 6),
             const HelpTip('O banco está analisando seu pedido. Você não precisa fazer nada agora.', icon: Icons.schedule_rounded),
           ],
+          if (current == 3) ...[
+            const SizedBox(height: 6),
+            const HelpTip('Crédito pré-aprovado. Para liberar o dinheiro, o banco ainda precisa validar a propriedade (vistoria e documentos).', icon: Icons.fact_check_outlined),
+          ],
         ],
       ),
     );

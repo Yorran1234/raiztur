@@ -14,6 +14,7 @@ import 'package:verdex/models/credit_documents.dart';
 import 'package:verdex/models/credit_offer.dart';
 import 'package:verdex/screens/credit_request_page.dart';
 import 'package:verdex/screens/credit_marketplace_screen.dart';
+import 'package:verdex/screens/credit_tracking_page.dart';
 import 'package:verdex/screens/property_management_screen.dart';
 import 'package:verdex/screens/tourism_product_builder_screen.dart';
 import 'package:verdex/screens/tutorials_screen.dart';
@@ -25,6 +26,9 @@ Future<void> setSize(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
+  // "Reduzir movimento": desliga as animações em loop para o pumpAndSettle terminar
+  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
 // A lista da tela que está por cima (rotas empilhadas ficam no fim da árvore)
@@ -68,6 +72,29 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 }
 
 bool enabled(WidgetTester tester, String label) => tester.widget<FilledButton>(find.widgetWithText(FilledButton, label)).onPressed != null;
+
+/// Toca na seta de voltar da etapa que está na tela (o cabeçalho não tem mais texto).
+Future<void> tapBack(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.arrow_back_rounded).hitTestable().last);
+  await tester.pumpAndSettle();
+}
+
+/// Toca no botão principal cujo texto começa com [prefix] (ex.: "Usar R$ 50.000").
+Future<void> tapButtonStarting(WidgetTester tester, String prefix) async {
+  final text = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').startsWith(prefix));
+  final f = find.ancestor(of: text, matching: find.byType(FilledButton));
+  if (f.evaluate().isEmpty) await scrollTo(tester, f);
+  await tester.ensureVisible(f.first);
+  await tester.pumpAndSettle();
+  await tester.tap(f.hitTestable().first);
+  await tester.pumpAndSettle();
+}
+
+/// Volta para o Início pela barra inferior.
+Future<void> tapHome(WidgetTester tester) async {
+  await tester.tap(find.text('Início').hitTestable().last);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(() {
@@ -122,9 +149,9 @@ void main() {
       expect(find.text('Configurações'), findsNothing);
       expect(find.text('Produto IA'), findsNothing);
 
+      // Crédito abre direto na lista de linhas
       await tapText(tester, 'Crédito');
-      expect(find.text('Crédito para o seu turismo'), findsOneWidget);
-      await tapText(tester, 'Linhas de crédito');
+      expect(find.text('Escolha uma linha de crédito'), findsOneWidget);
       await tapText(tester, 'EcoCrédito Turismo');
       expect(find.text('Esta linha serve para você?'), findsOneWidget);
 
@@ -132,13 +159,6 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Escolha uma linha de crédito'), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('Crédito para o seu turismo'), findsOneWidget);
-      // só dois cards na tela de Crédito
-      expect(find.text('Linhas de crédito'), findsOneWidget);
-      expect(find.text('Acompanhar meus pedidos'), findsOneWidget);
-      expect(find.text('Pré-aprovadas para você'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await scrollToTop(tester);
@@ -152,18 +172,23 @@ void main() {
       await scrollTo(tester, find.text('Minha pousada'));
       await tester.ensureVisible(find.text('Minha pousada'));
       await tester.pumpAndSettle();
+      // com "reduzir movimento" o Flutter encurta as animações; aqui medimos o movimento real
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
       await tester.tap(find.text('Minha pousada'));
       await tester.pump(); // primeiro quadro: a animação começa
       await tester.pump(const Duration(milliseconds: 160)); // meio do movimento
-      final newX = tester.getTopLeft(find.text('MINHA POUSADA', skipOffstage: false)).dx;
+      final newScreen = find.text('O que você quer fazer?', skipOffstage: false);
+      final newX = tester.getTopLeft(newScreen).dx;
       final oldX = tester.getTopLeft(find.text('O que você quer fazer hoje?', skipOffstage: false)).dx;
-      expect(newX > 0, isTrue, reason: 'a nova tela vem da direita');
+      expect(newX > 20, isTrue, reason: 'a nova tela vem da direita');
       expect(oldX < 0, isTrue, reason: 'a tela anterior sai pela esquerda');
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('MINHA POUSADA')).dx >= 0, isTrue);
+      // os cards da tela inicial voltam a se mexer sem parar: espera um tempo fixo
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(find.text('O que você quer fazer?')).dx, 20);
     });
 
-    testWidgets('Navegação: Início não apaga a operação e "Continuar de onde parei" retoma (${w}px)', (tester) async {
+    testWidgets('Navegação: Início não apaga a operação e voltar ao card retoma (${w}px)', (tester) async {
       await setSize(tester, size);
       await tester.pumpWidget(const HackaturApp(startLoggedIn: true));
       await tester.pumpAndSettle();
@@ -176,60 +201,51 @@ void main() {
       expect(find.text('Quando você pode receber visitantes?'), findsOneWidget);
 
       // vai para o Início pela barra
-      await tester.tap(find.descendant(of: find.byType(BottomAppBar).hitTestable().evaluate().isEmpty ? find.byType(Scaffold).first : find.byType(BottomAppBar), matching: find.text('Início')).first);
-      await tester.pumpAndSettle();
+      await tapHome(tester);
       await scrollToTop(tester);
       expect(find.text('O que você quer fazer hoje?'), findsOneWidget);
-      expect(find.text('Continuar: Crescer meu negócio'), findsOneWidget);
-      expect(find.textContaining('Produto turístico'), findsWidgets);
 
-      await tester.tap(find.text('Continuar: Crescer meu negócio'));
-      await tester.pumpAndSettle();
+      // tocar de novo no card volta exatamente onde parou
+      await tapText(tester, 'Crescer meu negócio');
       expect(find.text('Quando você pode receber visitantes?'), findsOneWidget, reason: 'voltou exatamente onde parou');
-      await tester.tap(find.text('Voltar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Voltar'));
-      await tester.pumpAndSettle();
+      await tapBack(tester);
+      await tapBack(tester);
       // as respostas anteriores continuam marcadas (rola até cada uma: a lista monta sob demanda)
       for (final t in ['Queijo', 'Doce caseiro']) {
         await scrollTo(tester, find.text(t));
-        expect(find.descendant(of: find.ancestor(of: find.text(t), matching: find.byType(ChoiceCard)), matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget, reason: '$t continua marcado');
+        expect(find.descendant(of: find.ancestor(of: find.text(t), matching: find.byType(ChoiceCard)), matching: find.byIcon(Icons.check_rounded)), findsOneWidget, reason: '$t continua marcado');
       }
     });
 
-    testWidgets('Navegação: trilha do caminho e Perfil sem perder o fluxo (${w}px)', (tester) async {
+    testWidgets('Navegação: Perfil e Início sem perder o fluxo (${w}px)', (tester) async {
       await setSize(tester, size);
       await tester.pumpWidget(const HackaturApp(startLoggedIn: true));
       await tester.pumpAndSettle();
       await tapText(tester, 'Crédito');
-      await tapText(tester, 'Linhas de crédito');
       await tapText(tester, 'FUNGETUR Turismo');
       await tapButton(tester, 'Simular as parcelas');
-      await tapText(tester, 'R\$ 20.000');
+      await tapButtonStarting(tester, 'Usar R\$ 50.000');
       expect(find.text('Em quantas vezes quer pagar?'), findsOneWidget);
-      // trilha: Início › Crédito › Pedir crédito
-      expect(find.text('Pedir crédito'), findsOneWidget);
 
-      // Configurações abre por cima e fecha sem perder a etapa
+      // Perfil abre por cima e fecha sem perder a etapa
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
-      expect(find.textContaining(', Carlos'), findsOneWidget);
+      expect(find.textContaining(', Valdecir'), findsOneWidget);
       expect(find.text('Propriedade verificada'), findsOneWidget);
-      expect(find.textContaining('Pousada Recanto Verde'), findsWidgets, reason: 'dados da propriedade no perfil');
+      expect(find.textContaining('Pesque Pague Fama'), findsWidgets, reason: 'dados da propriedade no perfil');
       expect(find.text('Cadastur'), findsWidgets);
       await scrollTo(tester, find.text('Faturamento estimado'));
       await scrollTo(tester, find.text('Diária média projetada'));
-      await scrollTo(tester, find.text('Privacidade e dados'));
-      await tester.tap(find.text('Fechar'));
-      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('Meus pedidos de crédito'));
+      await scrollToTop(tester);
+      await tapBack(tester);
       expect(find.text('Em quantas vezes quer pagar?'), findsOneWidget);
-      expect(find.textContaining('R\$ 20.000', findRichText: true), findsOneWidget, reason: 'valor escolhido continua');
+      expect(find.textContaining('R\$ 50.000', findRichText: true), findsWidgets, reason: 'valor escolhido continua');
 
-      // tocar em "Crédito" na trilha volta para a tela do Crédito como estava
-      await tester.tap(find.text('Crédito').hitTestable().first);
-      await tester.pumpAndSettle();
-      expect(find.text('Esta linha serve para você?'), findsOneWidget);
-      expect(find.text('FUNGETUR Turismo'), findsWidgets);
+      // ir ao Início e tocar em Crédito retoma a etapa como estava
+      await tapHome(tester);
+      await tapText(tester, 'Crédito');
+      expect(find.text('Em quantas vezes quer pagar?'), findsOneWidget);
     });
 
     testWidgets('Navegação: jornada leva ao Crédito e Perfil leva aos pedidos (${w}px)', (tester) async {
@@ -238,14 +254,14 @@ void main() {
       await tester.pumpAndSettle();
       await tapText(tester, 'Crescer meu negócio');
       await tapText(tester, 'Investimento e crédito');
-      expect(find.text('Crédito para o seu turismo'), findsOneWidget);
+      expect(find.text('Escolha uma linha de crédito'), findsOneWidget);
 
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Meus pedidos de crédito');
       expect(find.text('Você ainda não pediu crédito'), findsOneWidget);
       await tapButton(tester, 'Ver linhas de crédito');
-      expect(find.text('Crédito para o seu turismo'), findsOneWidget);
+      expect(find.text('Escolha uma linha de crédito'), findsOneWidget);
     });
 
     testWidgets('Jornada: diagnóstico já tem x quer criar mostra o desafio (${w}px)', (tester) async {
@@ -270,11 +286,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.text('Seu diagnóstico'), findsOneWidget);
-      expect(find.text('JÁ TEM'), findsOneWidget);
-      expect(find.text('Pesque e pague'), findsOneWidget);
-      expect(find.text('QUER CRIAR'), findsOneWidget);
+      // o desafio vem primeiro, depois o que já existe e o que deseja criar
       await scrollTo(tester, find.textContaining('Desafio:'));
       expect(find.textContaining('pesque e pague'), findsWidgets);
+      await scrollTo(tester, find.text('JÁ EXISTE NA PROPRIEDADE'));
+      expect(find.text('Pesque e pague'), findsOneWidget);
+      await scrollTo(tester, find.text('O QUE DESEJA CRIAR'));
 
       await tapButton(tester, 'Seguir para a próxima etapa');
       expect(find.text('Sua jornada no turismo'), findsOneWidget);
@@ -309,7 +326,7 @@ void main() {
       await scrollTo(tester, find.text('Providenciando'));
 
       // o fluxograma mostra o acompanhamento
-      await tester.tap(find.text('Sair'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
       await scrollTo(tester, find.textContaining('1 de ${items.length} cadastros e licenças em dia'));
     });
@@ -319,27 +336,31 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: CreditMarketplaceScreen()));
       await tester.pumpAndSettle();
 
-      await tapText(tester, 'Linhas de crédito');
+      // Crédito abre direto na lista de linhas
       expect(find.text('Escolha uma linha de crédito'), findsOneWidget);
       await tapText(tester, 'EcoCrédito Turismo');
       expect(find.text('Esta linha serve para você?'), findsOneWidget);
       await tapButton(tester, 'Simular as parcelas');
 
-      // valor → parcelas → carência (cada toque avança)
+      // valor (barra + botão) → parcelas (botões − e +) → carência
       expect(find.text('Quanto dinheiro você precisa?'), findsOneWidget);
-      await tapText(tester, 'R\$ 50.000');
+      await tapButtonStarting(tester, 'Usar R\$ 50.000');
       expect(find.text('Em quantas vezes quer pagar?'), findsOneWidget);
-      await tapText(tester, '60 vezes');
+      await tester.tap(find.byTooltip('Mais parcelas')); // 36 → 48
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mais parcelas')); // 48 → 60
+      await tester.pumpAndSettle();
+      await tapButtonStarting(tester, 'Pagar em 60 vezes');
       await tapText(tester, 'Sim, quero carência');
       expect(find.text('Sua parcela fica assim'), findsOneWidget);
-      // mesma fórmula de antes: 50000/60 + 50000*(4%/12) = 833,33 + 166,67
-      expect(find.textContaining('1.000,00', findRichText: true), findsOneWidget);
+      // taxa da linha (5% a.a.): 50000/60 + 50000*(5%/12) = 833,33 + 208,33
+      expect(find.textContaining('1.041,67', findRichText: true), findsOneWidget);
 
       // alterar uma escolha pelo resumo mantém as outras
       await tapText(tester, 'Alterar');
       expect(find.text('Quanto dinheiro você precisa?'), findsOneWidget);
-      await tapText(tester, 'R\$ 50.000');
-      await tapText(tester, '60 vezes');
+      await tapButtonStarting(tester, 'Usar R\$ 50.000');
+      await tapButtonStarting(tester, 'Pagar em 60 vezes');
       await tapText(tester, 'Sim, quero carência');
 
       await tapButton(tester, 'Quero pedir: conferir documentos');
@@ -378,8 +399,14 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: CreditRequestPage(offer: offer)));
       await tester.pumpAndSettle();
-      await tapText(tester, 'R\$ 20.000');
-      await tapText(tester, '24 vezes');
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(find.byTooltip('Diminuir R\$ 5 mil')); // 50 mil → 20 mil
+        await tester.pump();
+      }
+      await tapButtonStarting(tester, 'Usar R\$ 20.000');
+      await tester.tap(find.byTooltip('Menos parcelas')); // 36 → 24
+      await tester.pumpAndSettle();
+      await tapButtonStarting(tester, 'Pagar em 24 vezes');
       await tapText(tester, 'Não, começo a pagar já');
       await tapButton(tester, 'Quero pedir: conferir documentos');
 
@@ -399,30 +426,20 @@ void main() {
       expect(enabled(tester, 'Conferir e enviar o pedido'), isTrue);
     });
 
-    testWidgets('Crédito: busca e acompanhamento vazio (${w}px)', (tester) async {
+    testWidgets('Crédito: todas as linhas na lista e acompanhamento vazio (${w}px)', (tester) async {
       await setSize(tester, size);
       await tester.pumpWidget(const MaterialApp(home: CreditMarketplaceScreen()));
       await tester.pumpAndSettle();
-      await tapText(tester, 'Linhas de crédito');
       // todas as linhas aparecem como cartões, com logo do banco
-      expect(find.text('EcoCrédito Turismo'), findsOneWidget);
-      await tapText(tester, 'Filtrar ou procurar');
-      await tapText(tester, 'Procurar um banco');
-      await tester.enterText(find.byType(TextField), 'caixa');
-      await tester.pumpAndSettle();
-      expect(find.text('FUNGETUR Turismo'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'xyz');
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Nenhum banco ou linha'), findsOneWidget);
+      for (final o in mockCreditOffers) {
+        await scrollTo(tester, find.text(o.lineName));
+      }
 
-      await tester.tap(find.text('Voltar'));
+      // sem pedidos, o acompanhamento explica o que fazer
+      await tester.pumpWidget(const MaterialApp(home: CreditTrackingPage()));
       await tester.pumpAndSettle();
-      await tapText(tester, 'FUNGETUR');
-      expect(find.text('FUNGETUR Turismo'), findsOneWidget, reason: 'o filtro FUNGETUR deve mostrar a linha da Caixa');
-      await tester.tap(find.text('Voltar'));
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Acompanhar meus pedidos');
       expect(find.text('Você ainda não pediu crédito'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Ver linhas de crédito'), findsOneWidget);
     });
 
     testWidgets('Produto IA: uma pergunta por tela até as fotos (${w}px)', (tester) async {
@@ -448,18 +465,18 @@ void main() {
       expect(find.text('Qual lugar da propriedade você vai mostrar?'), findsOneWidget);
       await tapText(tester, 'Curral');
       expect(find.text('Mostre: Curral'), findsOneWidget);
-      expect(find.text('Tirar foto'), findsOneWidget);
+      await scrollTo(tester, find.text('Tirar foto'));
       expect(enabled(tester, 'Envie pelo menos 1 foto ou vídeo'), isFalse);
 
       // voltar várias etapas mantém as respostas
-      await tester.tap(find.text('Voltar'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Voltar'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Voltar'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
       expect(find.text('Quanto pode investir para começar?'), findsOneWidget);
-      await scrollTo(tester, find.byIcon(Icons.check_circle_rounded)); // resposta anterior continua marcada
+      await scrollTo(tester, find.byIcon(Icons.check_rounded)); // resposta anterior continua marcada
     });
 
     testWidgets('Produto IA: ideias e resultado com dados reais da API (${w}px)', (tester) async {
@@ -489,11 +506,13 @@ void main() {
 
       await tapText(tester, 'Ver meus quartos');
       expect(find.text('Seus quartos'), findsOneWidget);
-      expect(find.text('Quarto Ipê Amarelo'), findsOneWidget);
+      // chalés previstos no plano do EcoPark Fama: começam fechados
+      expect(find.text('Chalé do Lago'), findsOneWidget);
+      expect(find.text('Recebendo hóspedes'), findsNothing);
       final firstSwitch = find.byType(SwitchListTile).first;
       await tester.tap(firstSwitch);
       await tester.pumpAndSettle();
-      expect(find.text('Fechado'), findsWidgets);
+      expect(find.text('Recebendo hóspedes'), findsOneWidget);
 
       await tapButton(tester, 'Adicionar um quarto');
       await tapText(tester, 'Chalé');
@@ -518,7 +537,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapText(tester, 'Ver como está a pousada');
       await scrollTo(tester, find.text('Ganho estimado por mês'));
-      await tester.tap(find.text('Voltar'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
       await tapText(tester, 'Atividades da propriedade');
       expect(find.byIcon(Icons.eco_rounded), findsWidgets);
@@ -530,7 +549,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapText(tester, 'Gestão Financeira');
       await scrollTo(tester, find.text('Assistir aula'));
-      await tester.tap(find.text('Voltar'));
+      await tapBack(tester);
       await tester.pumpAndSettle();
       await tapText(tester, 'Procurar uma aula');
       await tester.enterText(find.byType(TextField), 'instagram');
