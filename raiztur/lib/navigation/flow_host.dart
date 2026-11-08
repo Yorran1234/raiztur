@@ -139,6 +139,8 @@ class _FlowHostState extends State<FlowHost> with SingleTickerProviderStateMixin
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F8F7),
+        // conteúdo passa por trás da barra inferior flutuante
+        extendBody: true,
         appBar: FlowTopBar(onHome: controller.goHome, onProfile: widget.onProfile, profileActive: atProfile),
         body: Stack(
           children: [
@@ -327,7 +329,8 @@ class FlowBottomBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        // mais estreita que a tela: sobra espaço nas laterais
+        padding: const EdgeInsets.fromLTRB(48, 4, 48, 10),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(

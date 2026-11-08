@@ -322,91 +322,22 @@ class FlowStepView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasFooter = primaryLabel != null;
-    final showTopBar = onBack != null || (step != null && totalSteps != null);
+    final hasProgress = step != null && totalSteps != null;
+    // espaço da barra inferior flutuante (o conteúdo passa por trás dela)
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    const footerH = 76.0;
 
-    return Column(
+    return Stack(
       children: [
-        if (showTopBar)
-          // sem fundo nem linha: o botão de voltar fica solto no topo da tela,
-          // sem parecer uma segunda barra embaixo da barra superior
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Row(
-              children: [
-                if (onBack != null) ...[
-                  InkWell(
-                    onTap: onBack,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFDFE8E0),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Color(0xFF133625),
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                if (step != null && totalSteps != null) ...[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'PASSO $step DE $totalSteps',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: Color(0xFF105B2C)),
-                            ),
-                            const Spacer(),
-                            Text(
-                              '${(step! / totalSteps! * 100).round()}% Concluído',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF718078)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: step! / totalSteps!,
-                            minHeight: 6,
-                            color: const Color(0xFF105B2C),
-                            backgroundColor: const Color(0xFFEAF5EE),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ] else ...[
-                  const Spacer(),
-                ],
-              ],
-            ),
-          ),
-        Expanded(
+        Positioned.fill(
           child: ListView(
             controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, onBack != null ? 60 : 18, 20, 28 + bottomInset + (hasFooter ? footerH : 0)),
             children: [
+              if (hasProgress) ...[
+                _StepProgress(step: step!, totalSteps: totalSteps!),
+                const SizedBox(height: 18),
+              ],
               if (answers.isNotEmpty) ...[
                 AnswerSummary(answers: answers),
                 const SizedBox(height: 18),
@@ -422,12 +353,95 @@ class FlowStepView extends StatelessWidget {
             ],
           ),
         ),
-        if (hasFooter)
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: RaizTurTheme.borderLight))),
-            child: SafeArea(top: false, child: PrimaryButton(label: primaryLabel!, icon: primaryIcon, onPressed: onPrimary)),
+        // só o botão circular, flutuando sobre o conteúdo (sem faixa atrás)
+        if (onBack != null)
+          Positioned(
+            left: 16,
+            top: 10,
+            child: Semantics(
+              button: true,
+              label: backLabel,
+              child: Material(
+                color: Colors.white,
+                shape: const CircleBorder(side: BorderSide(color: Color(0xFFDFE8E0), width: 1.2)),
+                elevation: 3,
+                shadowColor: Colors.black.withValues(alpha: 0.25),
+                child: InkWell(
+                  onTap: onBack,
+                  customBorder: const CircleBorder(),
+                  child: const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(Icons.arrow_back_rounded, color: Color(0xFF133625), size: 21),
+                  ),
+                ),
+              ),
+            ),
           ),
+        // botão principal também flutuante, acima da barra inferior
+        if (hasFooter)
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: bottomInset + 10,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
+              ),
+              child: PrimaryButton(label: primaryLabel!, icon: primaryIcon, onPressed: onPrimary),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "PASSO X DE Y" + barra de progresso, no topo do conteúdo (rola junto).
+class _StepProgress extends StatelessWidget {
+  final int step;
+  final int totalSteps;
+  const _StepProgress({required this.step, required this.totalSteps});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            // Flexible: em tela estreita ou letra grande, encurta em vez de estourar
+            Flexible(
+              child: Text(
+                'PASSO $step DE $totalSteps',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: Color(0xFF105B2C)),
+              ),
+            ),
+            const Spacer(),
+            Flexible(
+              child: Text(
+                '${(step / totalSteps * 100).round()}% Concluído',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF718078)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: step / totalSteps,
+            minHeight: 6,
+            color: const Color(0xFF105B2C),
+            backgroundColor: const Color(0xFFEAF5EE),
+          ),
+        ),
       ],
     );
   }

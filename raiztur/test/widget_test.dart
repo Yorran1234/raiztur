@@ -543,17 +543,17 @@ void main() {
       expect(find.byIcon(Icons.eco_rounded), findsWidgets);
     });
 
-    testWidgets('EduTur: tema, lista e busca (${w}px)', (tester) async {
+    testWidgets('EduTur: vídeos direto, filtro por tema e busca (${w}px)', (tester) async {
       await setSize(tester, size);
       await tester.pumpWidget(const MaterialApp(home: TutorialsScreen()));
       await tester.pumpAndSettle();
+      // os vídeos já aparecem na primeira tela
+      expect(find.text('Assistir aula'), findsWidgets);
       await tapText(tester, 'Gestão Financeira');
       await scrollTo(tester, find.text('Assistir aula'));
-      await tapBack(tester);
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Procurar uma aula');
       await tester.enterText(find.byType(TextField), 'instagram');
       await tester.pumpAndSettle();
+      await tapText(tester, 'Todos');
       await scrollTo(tester, find.textContaining('Instagram'));
     });
   }

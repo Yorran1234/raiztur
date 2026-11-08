@@ -48,7 +48,7 @@ class HomeScreen extends StatelessWidget {
             var i = 0;
             Widget enter(Widget child) => _Entrance(index: i++, child: child);
             return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
                 enter(const _GreetingBanner()),
                 const SizedBox(height: 22),
