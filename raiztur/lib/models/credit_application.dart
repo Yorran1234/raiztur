@@ -29,6 +29,39 @@ class CreditApplication {
     required this.requiredDocuments,
   });
 
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'protocol': protocol,
+        'offerId': offerId,
+        'bankName': bankName,
+        'lineName': lineName,
+        'requestedAmount': requestedAmount,
+        'installments': installments,
+        'monthlyPayment': monthlyPayment,
+        'status': status,
+        'createdAt': createdAt.toIso8601String(),
+        'purpose': purpose,
+        'requiredDocuments': requiredDocuments.map((d) => d.toJson()).toList(),
+      };
+
+  factory CreditApplication.fromJson(Map<String, dynamic> j) => CreditApplication(
+        id: j['id']?.toString() ?? '',
+        protocol: j['protocol']?.toString() ?? '',
+        offerId: j['offerId']?.toString() ?? '',
+        bankName: j['bankName']?.toString() ?? '',
+        lineName: j['lineName']?.toString() ?? '',
+        requestedAmount: (j['requestedAmount'] as num?)?.toDouble() ?? 0,
+        installments: (j['installments'] as num?)?.toInt() ?? 0,
+        monthlyPayment: (j['monthlyPayment'] as num?)?.toDouble() ?? 0,
+        status: j['status']?.toString() ?? 'ENVIADA',
+        createdAt: DateTime.tryParse(j['createdAt']?.toString() ?? '') ?? DateTime.now(),
+        purpose: j['purpose']?.toString() ?? '',
+        requiredDocuments: ((j['requiredDocuments'] as List?) ?? [])
+            .whereType<Map>()
+            .map((d) => ApplicationDocument.fromJson(d.cast<String, dynamic>()))
+            .toList(),
+      );
   String get statusLabel {
     switch (status) {
       case 'ENVIADA':
@@ -77,6 +110,15 @@ class ApplicationDocument {
     this.uploadedFileName,
   });
 
+
+  Map<String, dynamic> toJson() => {'title': title, 'description': description, 'isUploaded': isUploaded, 'uploadedFileName': uploadedFileName};
+
+  factory ApplicationDocument.fromJson(Map<String, dynamic> j) => ApplicationDocument(
+        title: j['title']?.toString() ?? '',
+        description: j['description']?.toString() ?? '',
+        isUploaded: j['isUploaded'] == true,
+        uploadedFileName: j['uploadedFileName']?.toString(),
+      );
   ApplicationDocument copyWith({
     String? title,
     String? description,

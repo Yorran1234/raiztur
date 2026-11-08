@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'navigation/flow_host.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'services/api_service.dart';
 import 'navigation/app_flows.dart';
 import 'theme/raiztur_theme.dart';
 
@@ -60,14 +61,36 @@ class AppGate extends StatefulWidget {
 }
 
 class _AppGateState extends State<AppGate> {
+  /// Conferindo se já existe uma sessão guardada no aparelho
+  bool _checking = true;
+
   @override
   void initState() {
     super.initState();
-    if (widget.startLoggedIn) AppSession.loggedIn.value = true;
+    if (widget.startLoggedIn) {
+      AppSession.loggedIn.value = true;
+      _checking = false;
+    } else {
+      _restore();
+    }
+  }
+
+  /// Recarregou a página ou reabriu o app: volta para a conta, com o progresso
+  Future<void> _restore() async {
+    if (!AppSession.loggedIn.value && await ApiService.restoreSession()) {
+      AppSession.enter();
+    }
+    if (mounted) setState(() => _checking = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0A4A27),
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+      );
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: AppSession.loggedIn,
       builder: (context, loggedIn, _) => AnimatedSwitcher(

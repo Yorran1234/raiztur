@@ -6,7 +6,9 @@ import '../models/credit_application.dart';
 import '../models/journey.dart';
 import '../models/regulation.dart';
 import '../navigation/flow_controller.dart';
+import '../models/property_profile.dart';
 import '../services/api_service.dart';
+import '../services/progress_service.dart';
 import '../theme/raiztur_theme.dart';
 import '../widgets/auth_modal.dart';
 import '../widgets/flow_ui.dart';
@@ -16,11 +18,20 @@ import 'register_screen.dart';
 class AppSession {
   static final ValueNotifier<bool> loggedIn = ValueNotifier(false);
 
-  static void enter() => loggedIn.value = true;
+  /// Entra no app: guarda a sessão no aparelho e restaura o progresso
+  /// salvo do usuário (trilha, regulamentação, pedidos e quartos).
+  static void enter() {
+    ApiService.saveSession();
+    final id = ApiService.currentUser?['id']?.toString();
+    if (id != null) ProgressService.start(id);
+    loggedIn.value = true;
+  }
 
   /// Sai da conta e apaga os dados da sessão (diagnóstico, pedidos e
   /// propriedade), para a próxima pessoa começar do zero.
   static void logout() {
+    // para de salvar ANTES de limpar a tela (o progresso salvo continua guardado)
+    ProgressService.stop();
     ApiService.logout();
     JourneyStore.has.value = {};
     JourneyStore.wants.value = {};
@@ -32,6 +43,7 @@ class AppSession {
     RegulationStore.activities.value = {};
     RegulationStore.operating.value = null;
     RegulationStore.statuses.value = {};
+    RoomStore.byProperty.value = {};
     // fecha os fluxos abertos (produto, crédito, quartos...) e esquece as fotos
     FlowController.instance.clearAll();
     PaintingBinding.instance.imageCache

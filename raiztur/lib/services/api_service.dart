@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/credit_offer.dart';
 import '../models/journey.dart';
 import '../models/property_profile.dart';
@@ -293,6 +294,44 @@ class ApiService {
     userToken = null;
     currentUser = null;
     PropertySelection.reset();
+    clearSession();
+  }
+
+  // Sessão guardada no aparelho: recarregar a página não pede login de novo
+  static const _sessionKey = 'raiztur_session';
+
+  static Future<void> saveSession() async {
+    if (userToken == null || currentUser == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_sessionKey, jsonEncode({'token': userToken, 'user': currentUser}));
+    } catch (_) {}
+  }
+
+  /// Volta a sessão guardada. Retorna true se havia uma.
+  static Future<bool> restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_sessionKey);
+      if (raw == null) return false;
+      final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final token = m['token'] as String?;
+      final user = (m['user'] as Map?)?.cast<String, dynamic>();
+      if (token == null || user == null) return false;
+      userToken = token;
+      currentUser = user;
+      _syncFromUser(user);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> clearSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_sessionKey);
+    } catch (_) {}
   }
 
   // -------------------------------------------------------------

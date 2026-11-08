@@ -144,3 +144,13 @@ class PropertySelection {
     index.value = 0;
   }
 }
+
+/// Quartos cadastrados em cada propriedade (salvos no progresso do usuário).
+class RoomStore {
+  static final ValueNotifier<Map<String, List<Map<String, dynamic>>>> byProperty = ValueNotifier({});
+
+  static List<Map<String, dynamic>> of(String propertyId) => byProperty.value.putIfAbsent(propertyId, () => []);
+
+  /// Avisa que um quarto mudou (para salvar o progresso)
+  static void changed() => byProperty.value = {...byProperty.value};
+}

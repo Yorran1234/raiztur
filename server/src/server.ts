@@ -524,6 +524,43 @@ app.get('/api/media/:id', authMiddleware, async (req: AuthRequest, res: Response
   }
 });
 
+// -------------------------------------------------------------
+// PROGRESSO DO PRODUTOR (trilha, regulamentação, pedidos, quartos)
+// Só o próprio usuário lê e grava o seu progresso.
+// -------------------------------------------------------------
+const MAX_PROGRESS_BYTES = 512 * 1024;
+
+app.get('/api/progress', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await prisma.userProgress.findUnique({ where: { userId: req.userId! } });
+    res.json({ data: row?.data ?? null, updatedAt: row?.updatedAt ?? null });
+  } catch (error: any) {
+    console.error('Erro ao ler progresso:', error?.message);
+    res.status(500).json({ error: 'Não foi possível carregar o seu progresso.' });
+  }
+});
+
+app.put('/api/progress', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const data = req.body?.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return res.status(400).json({ error: 'Progresso inválido.' });
+    }
+    if (JSON.stringify(data).length > MAX_PROGRESS_BYTES) {
+      return res.status(413).json({ error: 'Progresso grande demais.' });
+    }
+    const row = await prisma.userProgress.upsert({
+      where: { userId: req.userId! },
+      create: { userId: req.userId!, data },
+      update: { data },
+    });
+    res.json({ ok: true, updatedAt: row.updatedAt });
+  } catch (error: any) {
+    console.error('Erro ao salvar progresso:', error?.message);
+    res.status(500).json({ error: 'Não foi possível salvar o seu progresso.' });
+  }
+});
+
 // Cria um produto em formatação com as respostas do passo "Seu negócio"
 app.post('/api/products', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {

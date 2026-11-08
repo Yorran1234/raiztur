@@ -210,3 +210,13 @@ model TourismProduct {
 
   @@map("tourism_products")
 }
+
+// Progresso do produtor no app (trilha, regulamentação, pedidos, quartos).
+// Uma linha por usuário; só o próprio usuário lê e grava.
+model UserProgress {
+  userId    String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@map("user_progress")
+}

@@ -24,7 +24,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   bool _forward = true;
 
   /// Quartos de cada propriedade (mantidos ao trocar de propriedade)
-  final Map<String, List<Map<String, dynamic>>> _roomsByProperty = {};
+  // quartos ficam no RoomStore (salvos no progresso do usuário)
 
   // Novo quarto
   String _newType = '';
@@ -35,7 +35,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
   PropertyProfile get p => _properties[_selected];
 
   // começa sem quartos: o produtor cadastra os dele
-  List<Map<String, dynamic>> get _rooms => _roomsByProperty.putIfAbsent(p.id, () => []);
+  List<Map<String, dynamic>> get _rooms => RoomStore.of(p.id);
 
   void _go(_View v, {bool forward = true}) => setState(() {
         _forward = forward;
@@ -77,6 +77,7 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
           'isAvailable': _newAvailable!,
           'image': null,
         }));
+    RoomStore.changed();
     _go(_View.addDone);
   }
 
@@ -413,7 +414,10 @@ class _PropertyManagementScreenState extends State<PropertyManagementScreen> {
             type: MaterialType.transparency,
             child: SwitchListTile(
               value: available,
-              onChanged: (v) => setState(() => room['isAvailable'] = v),
+              onChanged: (v) {
+                setState(() => room['isAvailable'] = v);
+                RoomStore.changed();
+              },
               contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
               secondary: Icon(available ? Icons.door_front_door_outlined : Icons.lock_outline_rounded, color: available ? RaizTurTheme.forestGreen : RaizTurTheme.textMuted),
               title: Text(available ? 'Recebendo hóspedes' : 'Fechado',

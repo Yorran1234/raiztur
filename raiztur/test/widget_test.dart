@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:verdex/models/property_profile.dart';
+import 'package:verdex/services/progress_service.dart';
 import 'package:verdex/navigation/flow_controller.dart';
 import 'package:verdex/main.dart';
 import 'package:verdex/models/journey.dart';
@@ -109,6 +112,11 @@ void main() {
     RegulationStore.activities.value = {};
     RegulationStore.operating.value = null;
     RegulationStore.statuses.value = {};
+    JourneyStore.completed.value = {};
+    RoomStore.byProperty.value = {};
+    ProgressService.stop();
+    // armazenamento do aparelho vazio em cada teste
+    SharedPreferences.setMockInitialValues({});
   });
 
   for (final size in sizes) {
