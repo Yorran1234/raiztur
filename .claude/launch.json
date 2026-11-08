@@ -9,6 +9,13 @@
       "port": 8085
     },
     {
+      "name": "raiztur-web-offline",
+      "runtimeExecutable": "flutter",
+      "runtimeArgs": ["run", "--release", "-d", "web-server", "--web-port", "8086", "--web-hostname", "localhost", "--dart-define=API_URL=http://localhost:9"],
+      "cwd": "raiztur",
+      "port": 8086
+    },
+    {
       "name": "landing",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["--yes", "http-server@14.1.1", "landing", "-p", "8090", "-c-1", "-a", "localhost"],

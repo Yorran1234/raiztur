@@ -138,10 +138,6 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
   }
 
   Widget _videoCard(TutorialVideo video) {
-    // Mesmas fotos usadas antes nos cards de aula
-    final imageUrl = video.id == 'vid_1'
-        ? 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=700&q=80'
-        : 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=700&q=80';
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
       child: Container(
@@ -166,12 +162,13 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 135,
+                  height: 180,
                   width: double.infinity,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: video.thumbnailGradientStart)),
+                      // capa do próprio vídeo no YouTube
+                      Image.network(video.thumbnailUrl, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: RaizTurTheme.cardDark)),
                       Center(
                         child: Container(
                           width: 48,
@@ -186,10 +183,10 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(6)),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.schedule_rounded, color: Colors.white, size: 13),
-                            const SizedBox(width: 4),
-                            Text(video.duration, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.smart_display_rounded, color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text('YouTube', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                           ]),
                         ),
                       ),
@@ -203,7 +200,7 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
                     children: [
                       Text(video.title, style: FlowText.cardTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 3),
-                      Text('${video.channelName} • ${video.views}', style: FlowText.cardText),
+                      Text(video.channelName, style: FlowText.cardText),
                       const SizedBox(height: 7),
                       const Row(children: [
                         Icon(Icons.play_circle_outline_rounded, color: RaizTurTheme.forestGreen, size: 18),
