@@ -2,6 +2,7 @@
 # RaizTur - Stack para Portainer (Docker Swarm)
 #   App:  https://app.raiztur.com
 #   API:  https://api.raiztur.com
+#   Site: https://raiztur.com (landing page)
 #
 # As imagens são compiladas pelo GitHub Actions e publicadas no
 # GHCR (.github/workflows/docker-images.yml). O Swarm só baixa.
@@ -97,6 +98,29 @@ services:
         condition: any
       # Labels de serviço (Traefik com provider swarm)
       labels: *raiztur_pwa_labels
+
+  # -------------------------------------------------------------
+  # Landing page comercial (site estático servido pelo Nginx)
+  # https://raiztur.com e https://www.raiztur.com
+  # -------------------------------------------------------------
+  raiztur_landing:
+    image: ghcr.io/yorran1234/raiztur-landing:latest
+    networks:
+      - traefik_public
+    # Labels de container (Traefik com provider docker)
+    labels: &raiztur_landing_labels
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.raiztur_landing.rule=Host(`raiztur.com`) || Host(`www.raiztur.com`)"
+      - "traefik.http.routers.raiztur_landing.entrypoints=websecure"
+      - "traefik.http.routers.raiztur_landing.tls.certresolver=letsencrypt"
+      - "traefik.http.services.raiztur_landing.loadbalancer.server.port=80"
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      # Labels de serviço (Traefik com provider swarm)
+      labels: *raiztur_landing_labels
 
 volumes:
   raiztur_postgres_data:
