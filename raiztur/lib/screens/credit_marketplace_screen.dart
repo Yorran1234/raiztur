@@ -75,15 +75,13 @@ class _CreditMarketplaceScreenState extends State<CreditMarketplaceScreen> {
     );
   }
 
-  /// Cartão da linha no mesmo padrão dos cards da tela inicial
-  /// Cores da linha (as mesmas na lista e na tela da linha)
+  /// Cores do card da linha = cores do banco (as mesmas na lista e na tela
+  /// da linha): tom principal da marca → tom mais escuro.
   static (Color, Color) _colorsOf(CreditOffer o) {
-    const palette = [
-      (HubColors.green, HubColors.greenEnd),
-      (HubColors.gold, HubColors.goldEnd),
-      (HubColors.moss, HubColors.mossEnd),
-    ];
-    return palette[mockCreditOffers.indexOf(o).clamp(0, 999) % palette.length];
+    final bank = o.bankName.toLowerCase();
+    // Banco do Brasil é reconhecido pelo amarelo da marca
+    if (bank.contains('banco do brasil')) return (const Color(0xFFFCD535), const Color(0xFFE5B400));
+    return (o.cardGradientEnd, o.cardGradientStart);
   }
 
   static Widget _logoPlate(CreditOffer o) => Container(

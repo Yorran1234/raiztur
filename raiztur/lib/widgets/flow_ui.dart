@@ -99,10 +99,10 @@ class _ChoiceCardState extends State<ChoiceCard> {
     final fallback = ChoiceCard.colorsOf(context);
     final color = w.color ?? fallback.$1;
     final end = w.colorEnd ?? (w.color == null ? fallback.$2 : color);
-    final fg = color.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+    final fg = HubColors.onColor(color);
     final light = Color.lerp(color, Colors.white, 0.07)!;
     // contorno de seleção que contrasta com o fundo do card
-    final outline = fg == Colors.white ? HubColors.gold : RaizTurTheme.darkForest;
+    final outline = fg == Colors.white && color != HubColors.gold ? HubColors.gold : RaizTurTheme.darkForest;
     final radius = BorderRadius.circular(22);
 
     Widget indicator;
@@ -251,15 +251,7 @@ class _ChoiceCardState extends State<ChoiceCard> {
                                       ],
                                       if (w.badge != null) ...[
                                         const SizedBox(height: 7),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: fg,
-                                            borderRadius: BorderRadius.circular(10),
-                                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 5, offset: const Offset(0, 2))],
-                                          ),
-                                          child: Text(w.badge!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: end)),
-                                        ),
+                                        HubBadge(w.badge!, color: fg == Colors.white ? end : RaizTurTheme.darkForest, fontSize: 12),
                                       ],
                                     ],
                                   ),
@@ -335,12 +327,10 @@ class FlowStepView extends StatelessWidget {
     return Column(
       children: [
         if (showTopBar)
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFDFE8E0), width: 1.1)),
-            ),
+          // sem fundo nem linha: o botão de voltar fica solto no topo da tela,
+          // sem parecer uma segunda barra embaixo da barra superior
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Row(
               children: [
                 if (onBack != null) ...[
@@ -380,13 +370,18 @@ class FlowStepView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Passo $step de $totalSteps',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF718078),
-                          ),
+                        Row(
+                          children: [
+                            Text(
+                              'PASSO $step DE $totalSteps',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 0.6, color: Color(0xFF105B2C)),
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${(step! / totalSteps! * 100).round()}% Concluído',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF718078)),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 5),
                         ClipRRect(
@@ -455,7 +450,7 @@ class AnswerSummary extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: radius,
-        border: Border.all(color: const Color(0xFFE6EEE8)),
+        border: Border.all(color: accent.withValues(alpha: 0.35), width: 1.2),
         boxShadow: [
           BoxShadow(color: end.withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 8), spreadRadius: -6),
           BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
@@ -471,14 +466,15 @@ class AnswerSummary extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color.lerp(color, Colors.white, 0.07)!, color, end],
+                  colors: [Color.lerp(color, Colors.white, 0.30)!, Color.lerp(color, Colors.white, 0.12)!, Color.lerp(end, Colors.white, 0.08)!],
                   stops: const [0, 0.45, 1],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
               ),
               child: Builder(builder: (context) {
-                final fg = HubPanel.foregroundOf(color);
+                // faixa mais clara: texto verde-escuro no dourado, branco no verde
+                final fg = Color.lerp(color, Colors.white, 0.12)!.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
                 return Row(
                   children: [
                     Container(
@@ -496,9 +492,11 @@ class AnswerSummary extends StatelessWidget {
                       child: Text('SUAS ESCOLHAS', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: fg)),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(10)),
-                      child: Text('${answers.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: end)),
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+                      child: Text('${answers.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: fg == Colors.white ? end : Colors.white)),
                     ),
                   ],
                 );
@@ -536,8 +534,8 @@ class _AnswerRow extends StatelessWidget {
                 Container(
                   width: 26,
                   height: 26,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: accent.withValues(alpha: 0.12)),
-                  child: Icon(Icons.check_rounded, size: 16, color: accent),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: accent.withValues(alpha: 0.7), width: 1.6)),
+                  child: Icon(Icons.check_rounded, size: 15, color: accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -545,7 +543,7 @@ class _AnswerRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(a.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RaizTurTheme.textMuted)),
+                      Text(a.label.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: RaizTurTheme.textMuted)),
                       const SizedBox(height: 1),
                       Text(a.value, style: const TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w800, color: RaizTurTheme.textDark)),
                     ],
@@ -869,10 +867,49 @@ class FlowBreadcrumb extends StatelessWidget {
 class HubColors {
   static const green = Color(0xFF1F9152);
   static const greenEnd = Color(0xFF0A4526);
-  static const gold = Color(0xFFF9C433);
-  static const goldEnd = Color(0xFFE29B0B);
+  static const gold = Color(0xFFF5A623);
+  static const goldEnd = Color(0xFFD9730B);
   static const moss = Color(0xFF5E8F2A);
   static const mossEnd = Color(0xFF2B5212);
+
+  /// Texto e ícones sobre um fundo da marca: branco, exceto em fundos bem
+  /// claros (ex.: amarelo do Banco do Brasil), que levam verde-escuro.
+  static Color onColor(Color c) => c.computeLuminance() > 0.6 ? RaizTurTheme.darkForest : Colors.white;
+}
+
+/// Selo dos cards (ex.: "Diagnóstico feito", "3 linhas"): pílula branca com
+/// bolinha ou ✓ na cor do card. Igual em todos os cards do app.
+class HubBadge extends StatelessWidget {
+  final String text;
+  final Color color;
+  final double fontSize;
+  const HubBadge(this.text, {super.key, required this.color, this.fontSize = 12.5});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = text.toLowerCase().contains('feito') || text.contains('✓');
+    final label = text.replaceAll('✓', '').trim();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 6, offset: const Offset(0, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (done)
+            Icon(Icons.check_rounded, size: fontSize + 2, color: color)
+          else
+            Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: color))),
+        ],
+      ),
+    );
+  }
 }
 
 /// Card grande de cor sólida para escolher uma funcionalidade.
@@ -955,7 +992,7 @@ class _HubCardState extends State<HubCard> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.color.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+    final fg = HubColors.onColor(widget.color);
     final end = widget.colorEnd ?? widget.color;
     final light = Color.lerp(widget.color, Colors.white, 0.07)!;
     final dense = widget.dense;
@@ -1091,15 +1128,7 @@ class _HubCardState extends State<HubCard> with SingleTickerProviderStateMixin {
                                   Text(widget.description, style: TextStyle(fontSize: dense ? 14.5 : 15.5, height: 1.3, fontWeight: FontWeight.w600, color: fg.withValues(alpha: 0.92))),
                                   if (widget.badge != null) ...[
                                     const SizedBox(height: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: fg,
-                                        borderRadius: BorderRadius.circular(12),
-                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 6, offset: const Offset(0, 2))],
-                                      ),
-                                      child: Text(widget.badge!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: end)),
-                                    ),
+                                    HubBadge(widget.badge!, color: fg == Colors.white ? end : RaizTurTheme.darkForest, fontSize: dense ? 12.5 : 13),
                                   ],
                                 ],
                               ),
@@ -1137,7 +1166,7 @@ class HubPanel extends StatelessWidget {
   const HubPanel({super.key, required this.color, this.colorEnd, required this.child});
 
   /// Branco ou verde-escuro, conforme o fundo
-  static Color foregroundOf(Color c) => c.computeLuminance() > 0.4 ? RaizTurTheme.darkForest : Colors.white;
+  static Color foregroundOf(Color c) => HubColors.onColor(c);
 
   @override
   Widget build(BuildContext context) {
