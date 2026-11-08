@@ -200,7 +200,9 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
       _toast('Arquivo muito grande. Grave um vídeo de até 30 segundos.');
       return;
     }
-    final mime = file.mimeType ?? _guessMime(file.name, video);
+    // no navegador o tipo pode vir vazio ou genérico: descobre pelo nome ou pelos bytes
+    final declared = (file.mimeType ?? '').toLowerCase();
+    final mime = RegExp(r'^(image|video)/').hasMatch(declared) ? declared : (_sniffMime(bytes) ?? _guessMime(file.name, video));
     final item = _MediaItem(area: _area, isVideo: video || mime.startsWith('video/'), previewBytes: video ? null : bytes);
     setState(() => _media.add(item));
     await _upload(item, bytes, mime);
@@ -218,12 +220,27 @@ class _TourismProductBuilderScreenState extends State<TourismProductBuilderScree
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        item.error = 'Não enviou. Confira a internet e tente de novo.';
+        item.error = e is ApiException ? e.message : 'Não enviou. Confira a internet e tente de novo.';
         item.uploading = false;
       });
     }
   }
 
+
+  /// Tipo do arquivo pelos primeiros bytes (JPG, PNG, WEBP, HEIC, MP4, MOV).
+  static String? _sniffMime(Uint8List b) {
+    if (b.length < 12) return null;
+    String ascii(int s, int e) => String.fromCharCodes(b.sublist(s, e));
+    if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return 'image/jpeg';
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return 'image/png';
+    if (ascii(0, 4) == 'RIFF' && ascii(8, 12) == 'WEBP') return 'image/webp';
+    if (ascii(4, 8) == 'ftyp') {
+      final brand = ascii(8, 12);
+      if (RegExp('heic|heix|mif1|msf1').hasMatch(brand)) return 'image/heic';
+      return brand.startsWith('qt') ? 'video/quicktime' : 'video/mp4';
+    }
+    return null;
+  }
   String _guessMime(String name, bool video) {
     final ext = name.split('.').last.toLowerCase();
     if (video) return ext == 'mov' ? 'video/quicktime' : (ext == 'webm' ? 'video/webm' : 'video/mp4');

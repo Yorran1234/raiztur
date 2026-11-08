@@ -39,7 +39,8 @@ export class GeminiService {
   private baseUrl: string;
 
   constructor() {
-    this.apiKey = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6IWC2c68tHUhHJYU3pBYaxX3WFRqtE4t0z3lJg1_Ds3vA';
+    // a chave vem só da variável GEMINI_API_KEY (nunca escrita no código)
+    this.apiKey = process.env.GEMINI_API_KEY || '';
     this.modelName = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
     this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   }

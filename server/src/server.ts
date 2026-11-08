@@ -1,6 +1,7 @@
+// Primeiro: carrega e limpa as variáveis (=, espaços, aspas) antes dos serviços
+import './env';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, Prisma } from '@prisma/client';
 import jwt from 'jsonwebtoken';
@@ -9,7 +10,6 @@ import { geminiService } from './services/gemini.service';
 import { formatterService, MediaRef } from './services/formatter.service';
 import { storage } from './services/storage.service';
 
-dotenv.config();
 
 const app = express();
 const prisma = new PrismaClient();
@@ -458,16 +458,40 @@ async function ownMediaList(media: any, userId: string) {
   return count === new Set(ids).size ? list : null;
 }
 
+
+/** Tipo do arquivo pelos primeiros bytes (quando o navegador não informa). */
+function sniffMime(buf: Buffer): string | null {
+  const hex = buf.subarray(0, 12).toString('hex');
+  const ascii = buf.subarray(0, 12).toString('latin1');
+  if (hex.startsWith('ffd8ff')) return 'image/jpeg';
+  if (hex.startsWith('89504e47')) return 'image/png';
+  if (ascii.startsWith('GIF8')) return 'image/gif';
+  if (ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (ascii.slice(4, 8) === 'ftyp') {
+    const brand = ascii.slice(8, 12);
+    if (/heic|heix|mif1|msf1/.test(brand)) return 'image/heic';
+    if (brand.startsWith('qt')) return 'video/quicktime';
+    return 'video/mp4';
+  }
+  if (hex.startsWith('1a45dfa3')) return 'video/webm';
+  return null;
+}
 // Upload de foto ou vídeo (corpo binário, Content-Type image/* ou video/*)
 app.post(
   '/api/media',
   authMiddleware,
-  express.raw({ type: ['image/*', 'video/*'], limit: `${MAX_UPLOAD_MB}mb` }),
+  // aceita qualquer Content-Type: alguns navegadores mandam a foto sem tipo
+  express.raw({ type: () => true, limit: `${MAX_UPLOAD_MB}mb` }),
   async (req: AuthRequest, res: Response) => {
     try {
-      const mimeType = (req.headers['content-type'] || '').split(';')[0].trim();
-      if (!Buffer.isBuffer(req.body) || req.body.length === 0 || !/^(image|video)\//.test(mimeType)) {
-        return res.status(400).json({ error: 'Envie uma foto ou vídeo.' });
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'O arquivo chegou vazio. Tente enviar de novo.' });
+      }
+      const declared = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      // tipo informado pelo app; se não vier (ou vier genérico), descobre pelos bytes
+      const mimeType = /^(image|video)\//.test(declared) ? declared : sniffMime(req.body);
+      if (!mimeType) {
+        return res.status(400).json({ error: 'Envie uma foto (JPG, PNG, WEBP ou HEIC) ou um vídeo (MP4 ou MOV).' });
       }
       const { fileName } = await formatterService.saveFile(req.body, mimeType);
       const asset = await prisma.mediaAsset.create({
