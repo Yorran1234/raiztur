@@ -16,6 +16,12 @@
       "port": 8086
     },
     {
+      "name": "raiztur-webtest",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "http-server@14.1.1", "raiztur/build/webtest", "-p", "8087", "-c-1", "-a", "localhost"],
+      "port": 8087
+    },
+    {
       "name": "landing",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["--yes", "http-server@14.1.1", "landing", "-p", "8090", "-c-1", "-a", "localhost"],
